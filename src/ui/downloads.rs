@@ -353,7 +353,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
                 let _ = TrackMouseEvent(&mut tme);
             }
         }
-        WM_MOUSELEAVE => {
+        0x02A3 => { // WM_MOUSELEAVE
             with_app(|a| {
                 a.downloads.hover = None;
                 a.downloads.pressed = None;

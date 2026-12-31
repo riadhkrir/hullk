@@ -1277,12 +1277,12 @@ mod tests {
     #[test]
     fn the_question_says_what_goes() {
         let mut l = vec![text(1, 1, "a"), text(2, 2, "b"), text(3, 3, "c")];
-        assert_eq!(words(Ask::Clear, &l).0, "Delete 3 entries?");
+        assert_eq!(words(Ask::Clear, &l).0, "Supprimer 3 éléments ?");
         (l[0].pinned, l[1].pinned) = (true, true);
         let (title, say, _) = words(Ask::Clear, &l);
-        assert_eq!(title, "Delete 1 entry?");
-        assert!(say.starts_with("Pinned ones stay."));
-        assert_eq!(words(Ask::Delete(1), &l).0, "Delete this pinned entry?");
-        assert_eq!(words(Ask::Delete(3), &l).0, "Delete this entry?");
+        assert_eq!(title, "Supprimer 1 élément ?");
+        assert!(say.starts_with("Les épinglés sont conservés."));
+        assert_eq!(words(Ask::Delete(1), &l).0, "Supprimer cet élément épinglé ?");
+        assert_eq!(words(Ask::Delete(3), &l).0, "Supprimer cet élément ?");
     }
 }
