@@ -162,7 +162,7 @@ impl Detail {
             Detail::Sound => "Sound",
             Detail::Project => "Project",
             Detail::Keyboard => "Keyboard layout",
-            Detail::Screens => "Brightness",
+            Detail::Screens => "Luminosité",
             Detail::Load => "This PC",
             Detail::Weather => "Weather",
             Detail::Timer => "Timer",
@@ -1944,27 +1944,27 @@ fn tip(on: Act) -> Option<super::tips::Tip> {
     let r = rect_of(on)?;
     let tile = r.w < W / 4.0 && with_app(|a| a.quick.detail.is_none()) == Some(true);
     let (text, command) = match on {
-        Act::Edit => ("Edit controls", "edit-controls"),
-        Act::Settings => ("Windows settings", "windows-settings"),
-        Act::Power => ("Power", ""),
+        Act::Edit => ("Modifier les contrôles", "edit-controls"),
+        Act::Settings => ("Paramètres Windows", "windows-settings"),
+        Act::Power => ("Alimentation", ""),
         // Its name is beside it everywhere but at the foot.
-        Act::Toggle("lock") if r.w < 33.0 => ("Lock screen", "lock"),
+        Act::Toggle("lock") if r.w < 33.0 => ("Verrouiller l'écran", "lock"),
         // A small tile has only a short word: its name, how it is, and its shortcut.
         Act::Toggle(id) if tile => (&*with_app(|a| view::about_now(&view_of(a), id))?, id),
         Act::Open(d) if tile && r.w > 41.0 => (&*format!("Open {}", d.title()), ""),
-        Act::Open(Detail::Sound) if r.w < 41.0 => ("App volumes and output", "mixer"),
-        Act::Back => ("Back", ""),
+        Act::Open(Detail::Sound) if r.w < 41.0 => ("Volumes et sorties audio", "mixer"),
+        Act::Back => ("Retour", ""),
         Act::Rescan => ("Look again", ""),
-        Act::LimitsAnew => ("Refresh", ""),
+        Act::LimitsAnew => ("Actualiser", ""),
         Act::LimitsEmails if config::get().limit_emails => ("Hide the addresses", ""),
         Act::LimitsEmails => ("Show the addresses", ""),
         Act::Reveal => ("Show the password", ""),
-        Act::MediaPrev => ("Previous track", "previous"),
-        Act::MediaToggle => ("Play or pause", "play"),
-        Act::MediaNext => ("Next track", "next"),
+        Act::MediaPrev => ("Piste précédente", "previous"),
+        Act::MediaToggle => ("Lecture / Pause", "play"),
+        Act::MediaNext => ("Piste suivante", "next"),
         Act::AddPage => ("Add a page", ""),
         Act::Hint => ("Drag a control to move it, onto the bar or the dock too.\nHeld at a side, it goes to the next page.\nRight-click one for its sizes.", ""),
-        Act::Remove(_) => ("Remove", ""),
+        Act::Remove(_) => ("Retirer", ""),
         _ => return None,
     };
     let at = with_app(|a| {

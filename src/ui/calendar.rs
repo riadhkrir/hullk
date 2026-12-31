@@ -28,8 +28,9 @@ const NAV: f32 = 34.0;
 const DOW: f32 = 22.0;
 const M: f32 = 26.0;
 
-const MONTHS: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-const DAYS: [&str; 7] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+const MONTHS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+const MONTHS_EN: [&str; 12] = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const DAYS: [&str; 7] = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Hit {
@@ -158,8 +159,8 @@ fn day_number(shown: (i32, u32), d: u32, off: i32) -> i64 {
 /// "Today", "Tomorrow", "Tuesday 29 December". Pure.
 fn day_title(day: i64, today: i64) -> String {
     match day - today {
-        0 => "Today".into(),
-        1 => "Tomorrow".into(),
+        0 => "Aujourd'hui".into(),
+        1 => "Demain".into(),
         _ => {
             let (_, m, d) = when::civil(day);
             format!("{} {d} {}", DAYS[when::weekday(day) as usize], MONTHS[m as usize - 1])
@@ -172,7 +173,7 @@ fn add_to(day: i64) {
     let (_, m, d) = when::civil(day);
     let today = super::extras::now().div_euclid(when::DAY);
     close();
-    super::launcher::open_with(&if day == today { "+ today ".to_string() } else { format!("+ {d} {} ", &MONTHS[m as usize - 1][..3].to_lowercase()) });
+    super::launcher::open_with(&if day == today { "+ today ".to_string() } else { format!("+ {d} {} ", MONTHS_EN[m as usize - 1]) });
 }
 
 pub fn toggle() {
@@ -469,7 +470,7 @@ fn render(a: &mut App) {
                     cv.rrect(ground.x, ground.y, ground.w, ground.h, round::ROW, theme::fill_hover());
                 }
                 cv.rrect(r.x, r.y + 6.0, 3.0, LINE - 12.0, 1.5, if e.from == 0 { theme::muted() } else { theme::dim() });
-                let time = if e.all_day { "All day".to_string() } else { time_said(e.start, h24) };
+                let time = if e.all_day { "Toute la journée".to_string() } else { time_said(e.start, h24) };
                 let wt = if h24 { 48.0 } else { 62.0 };
                 cv.text(&time, r.x + 12.0, y, wt, LINE, &Text::new(11.5, theme::muted()).num());
                 cv.text(&e.title, r.x + 12.0 + wt, y, last - if hot { 40.0 } else { 16.0 } - r.x - wt - 12.0, LINE, &title_t());
@@ -640,7 +641,7 @@ mod tests {
         assert_eq!(day_number((2026, 12), 3, 1), when::day_of(2027, 1, 3));
         assert_eq!(day_number((2026, 1), 30, -1), when::day_of(2025, 12, 30));
         let d = when::day_of(2026, 12, 29);
-        assert_eq!((day_title(d, d), day_title(d, d - 1), day_title(d, d - 3)), ("Today".into(), "Tomorrow".into(), "Tuesday 29 December".into()));
+        assert_eq!((day_title(d, d), day_title(d, d - 1), day_title(d, d - 3)), ("Aujourd'hui".into(), "Demain".into(), "Mardi 29 décembre".into()));
     }
 
     #[test]

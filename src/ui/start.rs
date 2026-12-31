@@ -87,10 +87,11 @@ enum Answer {
     Instead,
 }
 
-fn answer(came: u32, asked: Option<u32>, ran: Option<(u32, bool)>) -> Answer {
+fn answer(came: u32, asked: Option<u32>, chord: Option<u32>, ran: Option<(u32, bool)>) -> Answer {
     let after = |t: u32| (0..LATE).contains(&(came.wrapping_sub(t) as i32));
     match ran {
         _ if asked.is_some_and(after) => Answer::Leave,
+        _ if chord.is_some_and(after) => Answer::Dismiss,
         Some((t, false)) if after(t) => Answer::Dismiss,
         _ => Answer::Instead,
     }
@@ -106,7 +107,7 @@ fn came(time: u32) {
     if on_taskbar() {
         return;
     }
-    let what = answer(time, keys::start_asked(), RAN.take());
+    let what = answer(time, keys::start_asked(), keys::chord_at(), RAN.take());
     if what == Answer::Leave {
         return;
     }
@@ -190,14 +191,16 @@ mod tests {
 
     #[test]
     fn start_goes_unless_it_was_asked_for() {
-        assert_eq!(answer(10_000, None, None), Answer::Instead, "a tap Hull did not hear");
-        assert_eq!(answer(10_000, Some(9_800), None), Answer::Leave, "Ctrl+Esc");
-        assert_eq!(answer(10_000, Some(2_000), None), Answer::Instead, "asked for long ago");
-        assert_eq!(answer(10_000, None, Some((9_900, true))), Answer::Instead, "both came: Hull's stays");
-        assert_eq!(answer(10_000, None, Some((9_900, false))), Answer::Dismiss, "the tap closed Hull's");
-        assert_eq!(answer(10_000, None, Some((5_000, false))), Answer::Instead);
+        assert_eq!(answer(10_000, None, None, None), Answer::Instead, "a tap Hull did not hear");
+        assert_eq!(answer(10_000, Some(9_800), None, None), Answer::Leave, "Ctrl+Esc");
+        assert_eq!(answer(10_000, None, Some(9_850), None), Answer::Dismiss, "Win chord flashed Start");
+        assert_eq!(answer(10_000, Some(2_000), None, None), Answer::Instead, "asked for long ago");
+        assert_eq!(answer(10_000, None, Some(2_000), None), Answer::Instead, "chord long ago");
+        assert_eq!(answer(10_000, None, None, Some((9_900, true))), Answer::Instead, "both came: Hull's stays");
+        assert_eq!(answer(10_000, None, None, Some((9_900, false))), Answer::Dismiss, "the tap closed Hull's");
+        assert_eq!(answer(10_000, None, None, Some((5_000, false))), Answer::Instead);
         // The clock starts again after 49 days.
-        assert_eq!(answer(50, Some(u32::MAX - 50), None), Answer::Leave);
+        assert_eq!(answer(50, Some(u32::MAX - 50), None, None), Answer::Leave);
     }
 
     #[test]

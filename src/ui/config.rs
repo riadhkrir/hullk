@@ -65,6 +65,8 @@ pub struct Config {
     /// A window that asks for attention lights its tile up.
     pub dock_attention: bool,
     pub dock_auto_hide: bool,
+    /// Hide the dock when a window is maximized or touches it (brings it back at the screen edge).
+    pub dock_dodge: bool,
     /// Shown always, the dock takes its strip of the screen (windows stop above it); false: it floats over them.
     pub dock_reserve: bool,
     /// Resting on a window's tile shows its live picture above the dock.
@@ -439,37 +441,37 @@ const MF: &[Size] = &[Size::Medium, Size::Small, Size::Full];
 pub const CONTROLS: [Control; 33] = [
     ctl("wifi", "Wi-Fi", SMF),
     ctl("bluetooth", "Bluetooth", SMF),
-    ctl("airplane", "Airplane", SM),
-    ctl("dnd", "Do not disturb", SM),
-    ctl("dark", "Dark mode", MS),
-    ctl("awake", "Keep awake", MS),
-    ctl("nightlight", "Night light", MS),
-    ctl("hullsettings", "Hull settings", MS),
-    ctl("power", "Power mode", LM),
-    ctl("brightness", "Brightness", LM),
+    ctl("airplane", "Avion", SM),
+    ctl("dnd", "Ne pas déranger", SM),
+    ctl("dark", "Mode sombre", MS),
+    ctl("awake", "Rester éveillé", MS),
+    ctl("nightlight", "Éclairage nuit", MS),
+    ctl("hullsettings", "Paramètres Hull", MS),
+    ctl("power", "Alimentation", LM),
+    ctl("brightness", "Luminosité", LM),
     ctl("volume", "Volume", &[Size::Large, Size::Medium, Size::Full]),
-    ctl("media", "Now playing", &[Size::Large, Size::Medium, Size::Full]),
-    ctl("mixer", "App volumes", &[Size::Medium, Size::Small, Size::Full]),
+    ctl("media", "Lecture en cours", &[Size::Large, Size::Medium, Size::Full]),
+    ctl("mixer", "Volumes applis", &[Size::Medium, Size::Small, Size::Full]),
     ctl("mic", "Microphone", SM),
-    ctl("project", "Project", SM),
-    ctl("cast", "Cast", SM),
-    ctl("keyboard", "Keyboard layout", SM),
-    ctl("hotspot", "Mobile hotspot", SM),
-    ctl("screenshot", "Screenshot", SM),
-    ctl("record", "Record screen", SM),
-    ctl("color-picker", "Colour picker", SM),
-    ctl("lock", "Lock", SM),
-    ctl("battery", "Battery", &[Size::Medium, Size::Small]),
-    ctl("accessibility", "Accessibility", SM),
-    ctl("cpu", "Processor", MSL),
-    ctl("memory", "Memory", MSL),
-    ctl("disk", "Disk space", MSL),
-    ctl("network", "Network", MSL),
-    ctl("weather", "Weather", MF),
-    ctl("timer", "Timer", MF),
-    ctl("event", "Next event", MF),
-    ctl("todo", "To-do list", MF),
-    ctl("limits", "AI limits", MF),
+    ctl("project", "Projeter", SM),
+    ctl("cast", "Diffuser", SM),
+    ctl("keyboard", "Clavier", SM),
+    ctl("hotspot", "Point d'accès", SM),
+    ctl("screenshot", "Capture", SM),
+    ctl("record", "Enregistrer", SM),
+    ctl("color-picker", "Pipette", SM),
+    ctl("lock", "Verrouiller", SM),
+    ctl("battery", "Batterie", &[Size::Medium, Size::Small]),
+    ctl("accessibility", "Accessibilité", SM),
+    ctl("cpu", "Processeur", MSL),
+    ctl("memory", "Mémoire", MSL),
+    ctl("disk", "Disque", MSL),
+    ctl("network", "Réseau", MSL),
+    ctl("weather", "Météo", MF),
+    ctl("timer", "Minuteur", MF),
+    ctl("event", "Événement", MF),
+    ctl("todo", "Tâches", MF),
+    ctl("limits", "Limites IA", MF),
 ];
 
 /// What the control centre shows at first: the everyday controls on one page, the rest on a second.
@@ -559,6 +561,7 @@ impl Default for Config {
             limits_off: Vec::new(),
             dock_attention: true,
             dock_auto_hide: false,
+            dock_dodge: false,
             dock_reserve: true,
             dock_previews: true,
             dock_preview_minimized: false,
@@ -651,6 +654,7 @@ pub fn reset_page(c: &mut Config, page: &str) -> bool {
         }
         "dock" => {
             c.dock_auto_hide = d.dock_auto_hide;
+            c.dock_dodge = d.dock_dodge;
             c.dock_hide_delay = d.dock_hide_delay;
             c.dock_instant = d.dock_instant;
             c.dock_reserve = d.dock_reserve;
@@ -814,7 +818,7 @@ impl Config {
 
     /// Whether the dock keeps windows out of its strip now.
     pub fn dock_reserves(&self) -> bool {
-        self.dock_reserve && !self.dock_auto_hide && !empty().0
+        self.dock_reserve && !self.dock_auto_hide && !self.dock_dodge && !empty().0
     }
 
     /// Puts the dock (`dock`) or the top bar on an edge; the other one moves across when it was there. Pure.
@@ -894,7 +898,7 @@ impl Config {
         o += "\n[limits]\n";
         o += &format!("emails = {}   # true: whole addresses, not only how they begin\nfolders = {}   # more accounts: other folders of Codex or Claude Code\noff = {}   # accounts taken away\n", b(self.limit_emails), l(&self.limit_folders), l(&self.limits_off));
         o += "\n[dock]\n";
-        o += &format!("auto_hide = {}\nhide_delay = {}   # ms the dock stays after the pointer leaves\ninstant = {}   # true: it comes and goes at once, with no slide and no hide_delay\n", b(self.dock_auto_hide), self.dock_hide_delay, b(self.dock_instant));
+        o += &format!("auto_hide = {}\ndodge_windows = {}   # true: hides the dock when a window is maximized or touches it\nhide_delay = {}   # ms the dock stays after the pointer leaves\ninstant = {}   # true: it comes and goes at once, with no slide and no hide_delay\n", b(self.dock_auto_hide), b(self.dock_dodge), self.dock_hide_delay, b(self.dock_instant));
         o += &format!("reserve = {}   # true: windows stop above the dock; false: it floats over them\n", b(self.dock_reserve));
         o += &format!("previews = {}   # a window's live picture above its tile, on hover\n", b(self.dock_previews));
         o += &format!("preview_minimized = {}   # true: minimized windows show their last picture too, here and in Alt+Tab\n", b(self.dock_preview_minimized));
@@ -1094,6 +1098,7 @@ impl Config {
                 ("limits", "off") => c.limits_off = arr(),
                 ("dock", "attention") => c.dock_attention = flag(),
                 ("dock", "auto_hide") => c.dock_auto_hide = flag(),
+                ("dock", "dodge_windows") => c.dock_dodge = flag(),
                 ("dock", "reserve") => c.dock_reserve = flag(),
                 ("dock", "previews") => c.dock_previews = flag(),
                 ("dock", "preview_minimized") => c.dock_preview_minimized = flag(),

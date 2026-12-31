@@ -1043,7 +1043,7 @@ pub fn beside_other(s: RECT, dock: bool, hwnd: HWND) -> RECT {
     let c = config::get();
     let (dock_empty, bar_empty) = config::empty();
     let (me, other) = if dock { (c.dock_edge, c.bar_edge) } else { (c.bar_edge, c.dock_edge) };
-    let (hidden, everywhere, t) = if dock { (c.bar_auto_hide || bar_empty, c.bar_all_monitors, topbar::thickness()) } else { (c.dock_auto_hide || dock_empty, c.dock_all_monitors, taskbar::thickness()) };
+    let (hidden, everywhere, t) = if dock { (c.bar_auto_hide || bar_empty, c.bar_all_monitors, topbar::thickness()) } else { (c.dock_auto_hide || c.dock_dodge || dock_empty, c.dock_all_monitors, taskbar::thickness()) };
     if !me.vertical() || other.vertical() || hidden || !(everywhere || taskbar::same(&s, &gdi::screen())) {
         return s;
     }

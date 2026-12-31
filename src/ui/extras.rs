@@ -144,14 +144,14 @@ pub fn sky_icon(code: u32, daylight: bool) -> &'static str {
     }
 }
 
-const SHORT_DAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const SHORT_DAYS: [&str; 7] = ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"];
 
 /// "Today", "Tomorrow", "Mon", "12 Jan". Pure.
 pub fn day_said(day: i64, today: i64) -> String {
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const MONTHS: [&str; 12] = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.", "déc."];
     match day - today {
-        0 => "Today".into(),
-        1 => "Tomorrow".into(),
+        0 => "Aujourd'hui".into(),
+        1 => "Demain".into(),
         2..=6 => SHORT_DAYS[when::weekday(day) as usize].into(),
         _ => {
             let (_, m, d) = when::civil(day);
@@ -170,7 +170,7 @@ pub fn nears(e: &Event, now: i64, h24: bool) -> Option<String> {
         ..=0 => "now".into(),
         m @ 1..=60 => format!("{m} min"),
         _ if day == today => time_said(e.start, h24),
-        _ => format!("Tomorrow {}", time_said(e.start, h24)),
+        _ => format!("Demain {}", time_said(e.start, h24)),
     })
 }
 
@@ -1082,10 +1082,10 @@ mod tests {
         assert_eq!(x.next(1100).unwrap().title, "all day", "nothing with a time is left today");
         assert_eq!(x.next(1500).unwrap().title, "later");
         let near = |start, all_day| nears(&Event { title: String::new(), start, end: start + 1, all_day, from: 0 }, 600, true);
-        assert_eq!([near(600, false), near(625, false), near(900, false), near(0, true)].map(Option::unwrap), ["now", "25 min", "15:00", "Today"]);
-        assert_eq!((near(DAY + 540, false).as_deref(), near(DAY, true).as_deref(), near(2 * DAY, false)), (Some("Tomorrow 09:00"), Some("Tomorrow"), None));
+        assert_eq!([near(600, false), near(625, false), near(900, false), near(0, true)].map(Option::unwrap), ["now", "25 min", "15:00", "Aujourd'hui"]);
+        assert_eq!((near(DAY + 540, false).as_deref(), near(DAY, true).as_deref(), near(2 * DAY, false)), (Some("Demain 09:00"), Some("Demain"), None));
         assert_eq!(x.events(0, DAY).len(), 4);
-        assert_eq!((day_said(20813, 20813), day_said(20815, 20813), day_said(20830, 20813)), ("Today".into(), "Mon".into(), "12 Jan".into()));
+        assert_eq!((day_said(20813, 20813), day_said(20815, 20813), day_said(20830, 20813)), ("Aujourd'hui".into(), "Lun".into(), "12 janv.".into()));
         assert_eq!((until(7100), until(40), until(400_000)), ("2 h".into(), "1 min".into(), "4 d".into()));
     }
 }
