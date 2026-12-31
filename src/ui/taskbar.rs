@@ -223,6 +223,7 @@ const PILL_END: isize = -1002;
 const START: isize = -1003;
 const LEFT: isize = -1004;
 const RIGHT: isize = -1005;
+const EXTRAS: isize = -1006;
 
 /// What a tile is to the glide: its pin, by name (starting its app, or another order of the pins, does not make it another
 /// tile), or its window.
@@ -923,9 +924,9 @@ fn render_view(a: &mut App, vi: usize) {
     // What the far ends leave for the apps' pill.
     let side = if bar_style { 0.0 } else { 8.0 };
     let room = |w: f32| if w > 0.0 { w + 12.0 + 8.0 } else { 0.0 };
-    let extras_w = if cfg.dock_extras { tile_max * 2.0 + GAP + 12.0 } else { 0.0 };
-    let extras_room = if extras_w > 0.0 { extras_w + 8.0 } else { 0.0 };
-    let (lo, hi) = (side + room(flw), len - side - room(frw) - extras_room);
+    // Downloads and Trash live inside the main dock pill, separated on the right like macOS.
+    let extras_w = if cfg.dock_extras { tile_max * 2.0 + GAP } else { 0.0 };
+    let (lo, hi) = (side + room(flw), len - side - room(frw));
     // The shelf's island sits past the apps, or before them where those end the dock.
     let shelf_w = tile_max + 12.0;
     let shelf_first = cfg.dock_align == "end";
@@ -936,7 +937,7 @@ fn render_view(a: &mut App, vi: usize) {
     };
     // Tiles shrink when there are many windows.
     let n = shown.len();
-    let used = parts([lw, start_w, if n > 0 { 0.001 } else { 0.0 }, rw]).1;
+    let used = parts([lw, start_w, if n > 0 { 0.001 } else { 0.0 }, rw, extras_w]).1;
     let avail = (hi - lo - 12.0 - used).min(len - 120.0);
     let tile = if n == 0 { tile_max } else { (avail / n as f32 - GAP).clamp(26.0, tile_max) };
     // Where the apps' pill starts, for a content `inner` long.
@@ -949,7 +950,7 @@ fn render_view(a: &mut App, vi: usize) {
         }
     };
     let tiles_w = |sum: f32, n: usize| if n > 0 { sum + GAP * (n - 1) as f32 } else { 0.0 };
-    let (at0, inner0) = parts([lw, start_w, tiles_w(n as f32 * tile, n), rw]);
+    let (at0, inner0) = parts([lw, start_w, tiles_w(n as f32 * tile, n), rw, extras_w]);
     let u0 = pill_u(inner0) + 6.0;
     // Each tile's centre at rest (start button first), which magnification and dragging measure from.
     let mut rest: Vec<f32> = vec![u0 + at0[1] + tile_max / 2.0];
@@ -988,7 +989,7 @@ fn render_view(a: &mut App, vi: usize) {
     if drag.is_some() && drop_at >= order.len() {
         slots.push((usize::MAX, tile));
     }
-    let (at, inner) = parts([lw, if start_w > 0.0 { sizes[0] } else { 0.0 }, tiles_w(slots.iter().map(|s| s.1).sum::<f32>(), slots.len()), rw]);
+    let (at, inner) = parts([lw, if start_w > 0.0 { sizes[0] } else { 0.0 }, tiles_w(slots.iter().map(|s| s.1).sum::<f32>(), slots.len()), rw, extras_w]);
     let has_pill = inner > 0.0;
     let pu = pill_u(inner);
     // Where each part goes, and how far it still is from there.
@@ -1001,8 +1002,8 @@ fn render_view(a: &mut App, vi: usize) {
     }
     let keys: Vec<isize> = shown.iter().map(|t| glide_key(t, &cfg.dock_pinned)).collect();
     {
-        let mut all = vec![(PILL_START, pu), (PILL_END, pu + inner + 12.0), (START, iu + at[1]), (LEFT, iu + at[0]), (RIGHT, iu + at[3])];
-        let mut order = vec![start_w as isize, (lw > 0.0) as isize, (rw > 0.0) as isize];
+        let mut all = vec![(PILL_START, pu), (PILL_END, pu + inner + 12.0), (START, iu + at[1]), (LEFT, iu + at[0]), (RIGHT, iu + at[3]), (EXTRAS, iu + at[4])];
+        let mut order = vec![start_w as isize, (lw > 0.0) as isize, (rw > 0.0) as isize, (extras_w > 0.0) as isize];
         for (i, u, _) in &tile_u {
             let k = keys.get(*i).copied().unwrap_or_default();
             order.push(k);
@@ -1135,13 +1136,14 @@ fn render_view(a: &mut App, vi: usize) {
             }
         }
         if cfg.dock_extras {
-            let eu = len - side - room(frw) - extras_w;
-            let ep = mapr(eu, outer, extras_w, thick);
-            if !bar_style {
-                dock_panel(c, ep, edge);
+            let eu = iu + at[4] + glide.off(EXTRAS);
+            if at[4] > 0.0 {
+                let sep_len = (tile_max * 0.62).round();
+                let sep_r = mapr(eu - PART_GAP / 2.0 - 0.5, outer + 6.0 + (tile_max - sep_len) / 2.0, 1.0, sep_len);
+                c.rrect(sep_r.x, sep_r.y, sep_r.w, sep_r.h, 0.5, theme::text().alpha(0.18));
             }
-            let dl_r = mapr(eu + 6.0, outer + 6.0, tile_max, tile_max);
-            let tr_r = mapr(eu + 6.0 + tile_max + GAP, outer + 6.0, tile_max, tile_max);
+            let dl_r = mapr(eu, outer + 6.0, tile_max, tile_max);
+            let tr_r = mapr(eu + tile_max + GAP, outer + 6.0, tile_max, tile_max);
             let dl_hot = hover == Some(Hit::Downloads) || downloads_open;
             let dl_down = pressed == Some(Hit::Downloads);
             c.with_transform(if dl_down { 0.94 } else if dl_hot { 1.07 } else { 1.0 }, dl_r.cx(), dl_r.cy(), up.0 * if dl_hot { 3.0 } else { 0.0 }, up.1 * if dl_hot { 3.0 } else { 0.0 }, |c| {
