@@ -12,6 +12,7 @@
 use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use super::anim::{Curve, Tween};
@@ -119,7 +120,7 @@ pub fn dragged_to(x: i32, y: i32) {
     let c = super::config::get();
     let s = if c.dock_all_monitors { gdi::monitor_at(x, y) } else { gdi::screen() };
     let b = if c.bar_all_monitors { gdi::monitor_at(x, y) } else { gdi::screen() };
-    if c.dock_auto_hide && at_edge(&s, c.dock_edge, &POINT { x, y }, 2) || c.bar_auto_hide && super::shelf::on_bar() && at_edge(&b, c.bar_edge, &POINT { x, y }, 2) {
+    if (c.dock_auto_hide || c.dock_dodge) && at_edge(&s, c.dock_edge, &POINT { x, y }, 2) || c.bar_auto_hide && super::shelf::on_bar() && at_edge(&b, c.bar_edge, &POINT { x, y }, 2) {
         wake();
         poll();
     }
@@ -141,7 +142,7 @@ fn edge_window() -> HWND {
 fn place_edges() {
     let c = super::config::get();
     let (dock_empty, bar_empty) = super::config::empty();
-    let (dock, bar) = (c.dock_auto_hide && !dock_empty, c.bar_auto_hide && !bar_empty);
+    let (dock, bar) = ((c.dock_auto_hide || c.dock_dodge) && !dock_empty, c.bar_auto_hide && !bar_empty);
     let full = FULL.with(|f| f.get());
     let not_full = |m: &RECT| !full.is_some_and(|f| f.left == m.left && f.top == m.top && f.right == m.right && f.bottom == m.bottom);
     let mut want: Vec<RECT> = Vec::new();
@@ -174,7 +175,7 @@ fn place_edges() {
 /// How often the pointer is looked at while a hidden bar is out, in ms: every frame for one that goes at once.
 fn pace() -> u32 {
     let c = super::config::get();
-    if (c.dock_auto_hide && c.dock_instant) || (c.bar_auto_hide && c.bar_instant) { 15 } else { 40 }
+    if ((c.dock_auto_hide || c.dock_dodge) && c.dock_instant) || (c.bar_auto_hide && c.bar_instant) { 15 } else { 40 }
 }
 
 /// Looks in a row that find the pointer where it was before it is looked at less often, and how often then (ms).
@@ -219,12 +220,12 @@ fn sleep_(a: &App) {
 pub fn configure(a: &mut App) {
     let c = super::config::get();
     let (dock_empty, bar_empty) = super::config::empty();
-    let (dock, bar) = (c.dock_auto_hide || dock_empty, c.bar_auto_hide || bar_empty);
-    for (r, on) in [(&mut a.dock_reveal, dock), (&mut a.bar_reveal, bar)] {
+    let (dock, bar) = (c.dock_auto_hide || c.dock_dodge || dock_empty, c.bar_auto_hide || bar_empty);
+    for (r, on, hide_now) in [(&mut a.dock_reveal, dock, c.dock_auto_hide || dock_empty), (&mut a.bar_reveal, bar, true)] {
         if r.enabled != on {
             r.enabled = on;
             r.out_since = None;
-            if on {
+            if on && hide_now {
                 r.t.to(0.0, 160, Curve::Out);
             } else {
                 r.t.set(1.0);
@@ -247,6 +248,39 @@ pub fn configure(a: &mut App) {
 /// The screen changed size: the strips follow.
 pub fn screen_changed() {
     place_edges();
+}
+
+/// Whether two rectangles overlap (touching strictly inside). Pure.
+fn rects_touch(a: &RECT, b: &RECT) -> bool {
+    a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+}
+
+fn same_rect(a: &RECT, b: &RECT) -> bool {
+    a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom
+}
+
+/// Whether any visible, non-minimized window on `ds` is maximized or overlaps the dock strip.
+fn dock_blocked(a: &App, ds: &RECT, edge: Edge) -> bool {
+    let t = gdi::px(a.taskbar.hwnd, super::taskbar::thickness() as i32);
+    let strip = crate::sys::appbar::strip(*ds, edge, t);
+    a.taskbar.tasks.iter().any(|task| {
+        let h = task.hwnd;
+        if task.minimized || !unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() } {
+            return false;
+        }
+        if !same_rect(&gdi::monitor_of(h), ds) {
+            return false;
+        }
+        if unsafe { IsZoomed(h).as_bool() } {
+            return true;
+        }
+        let mut rc = RECT::default();
+        let ok = unsafe { DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &mut rc as *mut _ as *mut _, std::mem::size_of::<RECT>() as u32) }.is_ok();
+        if !ok && unsafe { GetWindowRect(h, &mut rc) }.is_err() {
+            return false;
+        }
+        rects_touch(&rc, &strip)
+    })
 }
 
 /// Whether `pt` is at an edge of `s` (within `d` pixels of it). Pure.
@@ -285,8 +319,11 @@ pub fn poll() {
             let shown = a.dock_reveal.t.target() > 0.5;
             let over = at_edge(&ds, cfg.dock_edge, &pt, 2) || (shown && at_edge(&ds, cfg.dock_edge, &pt, t));
             let keep = a.launcher.open || a.peek.showing() || host == Some(Host::Dock) || (shown && menu);
-            held |= dragging || (!dock_empty && keep);
-            if a.dock_reveal.want(dragging || (!dock_empty && (over || keep)), cfg.dock_hide_delay, cfg.dock_instant) {
+            let dodging = cfg.dock_dodge && !cfg.dock_auto_hide;
+            let clear = dodging && !dock_blocked(a, &ds, cfg.dock_edge);
+            held |= dragging || (!dock_empty && (keep || clear));
+            let show = dragging || (!dock_empty && (over || keep || clear));
+            if a.dock_reveal.want(show, cfg.dock_hide_delay, cfg.dock_instant) {
                 gdi::invalidate(a.taskbar.hwnd);
             }
         }
@@ -302,8 +339,9 @@ pub fn poll() {
             }
         }
         // Both hidden and still, the pointer away and nothing open that needs them: sleep until an edge is touched.
+        // When dock dodge is active, keep a light poll running so unmaximizing or moving windows away brings the dock back.
         let still = |r: &Reveal| !r.enabled || (r.t.target() < 0.5 && r.t.done());
-        if still(&a.dock_reveal) && still(&a.bar_reveal) && !held {
+        if !cfg.dock_dodge && still(&a.dock_reveal) && still(&a.bar_reveal) && !held {
             sleep_(a);
             return;
         }
@@ -316,9 +354,10 @@ pub fn poll() {
             n >= RESTS
         });
         let slow = rests && settled(&a.dock_reveal) && settled(&a.bar_reveal);
+        let slow_ms = if cfg.dock_dodge { 180 } else { SLOWLY };
         if SLOW.with(|s| s.replace(slow)) != slow {
             unsafe {
-                let _ = SetTimer(Some(a.taskbar.hwnd), TIMER_AUTOHIDE, if slow { SLOWLY } else { pace() }, None);
+                let _ = SetTimer(Some(a.taskbar.hwnd), TIMER_AUTOHIDE, if slow { slow_ms } else { pace() }, None);
             }
         }
     });
@@ -345,6 +384,15 @@ mod tests {
         assert_eq!(r.spot(rest, Edge::Top, 44), (0, -44), "a new screen size does not bring it back");
         r.enabled = false;
         assert_eq!(r.spot(rest, Edge::Top, 44), (0, 0));
+    }
+
+    #[test]
+    fn rects_overlap() {
+        let dock = RECT { left: 0, top: 1020, right: 1920, bottom: 1080 };
+        let above = RECT { left: 100, top: 100, right: 900, bottom: 1020 };
+        let touching = RECT { left: 100, top: 100, right: 900, bottom: 1021 };
+        assert!(!rects_touch(&above, &dock));
+        assert!(rects_touch(&touching, &dock));
     }
 
     #[test]

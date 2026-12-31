@@ -20,7 +20,7 @@ use crate::util;
 /// What the pop-ups show now (0 nothing, 1 level, 2 notification, 3 hint), for the self-tests.
 pub static MODE: AtomicU8 = AtomicU8::new(0);
 
-const WIN_W: f32 = 520.0;
+const WIN_W: f32 = 640.0;
 const WIN_H: f32 = 48.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -95,10 +95,10 @@ pub fn start() {
 pub fn clock() -> (String, String) {
     let t = super::film::local_time();
     let h24 = super::config::get().clock_24h;
-    const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    const DAYS: [&str; 7] = ["Dimanche", "Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+    const MONTHS: [&str; 12] = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
     (
-        format!("{} {} {}", DAYS[t.wDayOfWeek as usize % 7], t.wDay, MONTHS[(t.wMonth as usize).saturating_sub(1) % 12]),
+        format!("{} {} {} {}", DAYS[t.wDayOfWeek as usize % 7], t.wDay, MONTHS[(t.wMonth as usize).saturating_sub(1) % 12], t.wYear),
         if h24 { format!("{:02}:{:02}", t.wHour, t.wMinute) } else { format!("{}:{:02} {}", (t.wHour + 11) % 12 + 1, t.wMinute, if t.wHour < 12 { "AM" } else { "PM" }) },
     )
 }

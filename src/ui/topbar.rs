@@ -830,7 +830,7 @@ fn ctl_word(id: &str, cx: &Ctx) -> String {
         "airplane" => "Airplane".into(),
         "hotspot" => "Hotspot".into(),
         "mixer" => "Sound".into(),
-        "awake" => "Awake".into(),
+        "awake" => "Éveillé".into(),
         "color-picker" => "Colour".into(),
         "record" => "Record".into(),
         "lock" => "Lock".into(),
@@ -1800,8 +1800,8 @@ pub fn say(a: &App, hit: Hit) -> (String, &'static str) {
     match hit {
         Hit::Desk(i) => (format!("Desktop {}", i + 1), ""),
         Hit::Tray(i) => (tray_tip(a, i), ""),
-        Hit::More => ("Hidden icons".into(), ""),
-        Hit::Awake => ("Keep awake".into(), "awake"),
+        Hit::More => ("Icônes cachées".into(), ""),
+        Hit::Awake => ("Rester éveillé".into(), "awake"),
         Hit::Net => (a.taskbar.status.as_ref().and_then(|s| s.network.as_ref()).map(|n| if n.internet { n.name.clone() } else { format!("{}\nNo internet", n.name) }).unwrap_or_else(|| "Not connected".into()), "control"),
         Hit::Sound => (volume_said(a.taskbar.volume), "control"),
         Hit::Battery => {
@@ -1813,7 +1813,7 @@ pub fn say(a: &App, hit: Hit) -> (String, &'static str) {
         Hit::Search => ("Search".into(), "search"),
         Hit::Shelf => ("Shelf".into(), "shelf"),
         Hit::Media => ("Play or pause".into(), "play"),
-        Hit::Clock => ("Calendar".into(), "calendar"),
+        Hit::Clock => ("Calendrier".into(), "calendar"),
         Hit::App => (String::new(), ""),
         Hit::Ctl("volume") | Hit::Slide("volume") => (volume_said(a.taskbar.volume), "control"),
         Hit::Skip(next) => (if next { "Next track" } else { "Previous track" }.into(), if next { "next" } else { "previous" }),

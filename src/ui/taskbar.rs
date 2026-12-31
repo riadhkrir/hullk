@@ -1199,18 +1199,18 @@ fn render_view(a: &mut App, vi: usize) {
             let asks = !active && tl.windows.iter().any(|t| wants.contains(&(t.hwnd.0 as isize)));
             // One that has just come grows the last bit into its place.
             let come = glide.come(keys[i]);
-            let s = if pressed == Some(hit) { 0.97 } else { 0.6 + 0.4 * come };
-            c.with_transform(s, r.cx(), r.cy(), up.0 * 2.0 * lift, up.1 * 2.0 * lift, |c| {
+            let hover_scale = if dragged == Some(i) { 1.0 } else { 1.0 + 0.08 * lift };
+            let s = if pressed == Some(hit) { 0.97 } else { (0.6 + 0.4 * come) * hover_scale };
+            c.with_transform(s, r.cx(), r.cy(), up.0 * 3.5 * lift, up.1 * 3.5 * lift, |c| {
                 let ground = if menu_on {
                     // Its menu is open.
                     Some(theme::fill_sel().alpha(OPEN))
                 } else if asks {
                     // It wants to be looked at: lit in amber, still, until it is.
                     Some(theme::low().alpha(0.3 + 0.1 * lift))
-                } else if active {
-                    Some(theme::fill_hover().lerp(theme::fill_sel().alpha(1.3), lift))
                 } else {
-                    (lift > 0.01).then(|| theme::fill_hover().alpha(lift))
+                    // Subtle macOS-style lift/zoom on hover without a highlight box.
+                    None
                 };
                 if let Some(col) = ground {
                     c.rrect(r.x, r.y, r.w, r.h, draw::dock_round(r.w), col);
