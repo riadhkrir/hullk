@@ -25,13 +25,13 @@ pub fn for_item(item: &str, at: Anchor) {
     let uri = super::quick::settings_uri(id);
     let mut e = Vec::new();
     if super::quick::Detail::of(id).is_some() || matches!(id, "status" | "clock" | "island" | "bell" | "search" | "desktops" | "event") {
-        e.push(Entry::item(1, super::topbar::icon_of(id), "Open"));
+        e.push(Entry::item(1, super::topbar::icon_of(id), "Ouvrir"));
     }
     if !uri.is_empty() {
-        e.push(Entry::item(2, icon::SETTINGS, "Windows settings"));
+        e.push(Entry::item(2, icon::SETTINGS, "Paramètres Windows"));
     }
     if id == "tray" || id == "desktops" || id == "media" || id == "island" || super::extras::is_mine(id) {
-        e.push(Entry::item(3, icon::SLIDERS, "Hull settings"));
+        e.push(Entry::item(3, icon::SLIDERS, "Paramètres Hull"));
     }
     if !e.is_empty() {
         e.push(Entry::Sep);
@@ -50,9 +50,9 @@ pub fn for_item(item: &str, at: Anchor) {
         e.push(Entry::Sep);
     }
     let on_dock = zone.is_some_and(|z| z >= 3);
-    e.push(Entry::item(4, if on_dock { icon::BAR } else { icon::DOCK }, if on_dock { "Move to the top bar" } else { "Move to the dock" }));
-    e.push(Entry::item(5, icon::PENCIL, "Arrange items"));
-    e.push(Entry::item(6, icon::MINUS, "Remove"));
+    e.push(Entry::item(4, if on_dock { icon::BAR } else { icon::DOCK }, if on_dock { "Déplacer vers la barre supérieure" } else { "Déplacer vers le dock" }));
+    e.push(Entry::item(5, icon::PENCIL, "Organiser les éléments"));
+    e.push(Entry::item(6, icon::MINUS, "Retirer"));
     let place = match zone {
         Some(0..=2) => "On the top bar",
         Some(_) => "On the dock",

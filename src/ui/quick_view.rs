@@ -277,39 +277,39 @@ pub fn side_height(v: &View, room: f32) -> (f32, f32, f32) {
 /// What a control is for, in a few words.
 fn about(id: &str) -> &'static str {
     match id {
-        "wifi" => "Networks, on and off",
-        "bluetooth" => "Devices, on and off",
-        "airplane" => "Wi-Fi and Bluetooth off",
-        "dnd" => "Holds notifications back",
-        "dark" => "Dark or light windows",
-        "awake" => "The screen stays on",
-        "nightlight" => "Warmer colours at night",
-        "hullsettings" => "Opens Hull's settings",
-        "power" => "Longer battery or more speed",
-        "brightness" => "A slider for the screen",
-        "volume" => "A slider for the sound",
-        "media" => "What plays, and its buttons",
-        "mixer" => "A slider for each app",
-        "mic" => "Mutes the microphone",
-        "project" => "What a second screen shows",
-        "cast" => "Shows this on a wireless screen",
-        "keyboard" => "The language you type in",
-        "hotspot" => "Shares this PC's internet",
-        "screenshot" => "Takes a part of the screen",
-        "record" => "Films the screen",
-        "color-picker" => "Copies any colour you see",
-        "lock" => "Locks this PC",
-        "battery" => "How full it is",
-        "accessibility" => "Windows' own options",
-        "cpu" => "How busy the processor is",
-        "memory" => "How much of it is used",
-        "disk" => "How much is free",
-        "network" => "Down and up, right now",
-        "weather" => "Now, and the days to come",
-        "timer" => "Counts down and tells you",
-        "event" => "What is next in your calendar",
-        "todo" => "What is left to do",
-        "limits" => "What is left of an AI plan",
+        "wifi" => "Réseaux, activer ou désactiver",
+        "bluetooth" => "Appareils, activer ou désactiver",
+        "airplane" => "Coupe Wi-Fi et Bluetooth",
+        "dnd" => "Suspend les notifications",
+        "dark" => "Fenêtres sombres ou claires",
+        "awake" => "L'écran reste allumé",
+        "nightlight" => "Couleurs plus chaudes la nuit",
+        "hullsettings" => "Ouvre les paramètres Hull",
+        "power" => "Autonomie ou performances",
+        "brightness" => "Curseur de luminosité",
+        "volume" => "Curseur de volume",
+        "media" => "Lecture en cours et contrôles",
+        "mixer" => "Un curseur par application",
+        "mic" => "Coupe le micro",
+        "project" => "Affichage sur écran secondaire",
+        "cast" => "Diffuser sur un écran sans fil",
+        "keyboard" => "Langue de saisie",
+        "hotspot" => "Partage la connexion du PC",
+        "screenshot" => "Capture une zone d'écran",
+        "record" => "Enregistre l'écran",
+        "color-picker" => "Copie n'importe quelle couleur",
+        "lock" => "Verrouille le PC",
+        "battery" => "Niveau de batterie",
+        "accessibility" => "Options d'accessibilité Windows",
+        "cpu" => "Charge du processeur",
+        "memory" => "Mémoire utilisée",
+        "disk" => "Espace disque libre",
+        "network" => "Débit descendant et montant",
+        "weather" => "Météo actuelle et prévisions",
+        "timer" => "Compte à rebours et alerte",
+        "event" => "Prochain rendez-vous",
+        "todo" => "Tâches restantes",
+        "limits" => "Quota restant des forfaits IA",
         _ => "",
     }
 }
@@ -353,9 +353,9 @@ fn spec(v: &View, id: &str) -> Spec {
     let label = config::control(id).map(|c| c.label).unwrap_or("");
     let s = |icon: &'static str, sub: String, switch: bool| Spec { icon, label, sub, on: switch.then(|| v.amount(id)), detail: Detail::of(id) };
     let radio = |r: Option<RadioOn>| match r {
-        Some(RadioOn::On) => "On".to_string(),
-        Some(RadioOn::Missing) => "None".into(),
-        _ => "Off".into(),
+        Some(RadioOn::On) => "Activé".to_string(),
+        Some(RadioOn::Missing) => "Aucun".into(),
+        _ => "Désactivé".into(),
     };
     match id {
         "wifi" => {
@@ -380,12 +380,12 @@ fn spec(v: &View, id: &str) -> Spec {
         "hotspot" => s(icon::HOTSPOT, v.hotspot.map(onoff).unwrap_or_else(|| "Off".into()), true),
         "mic" => s(if v.mic == Some(true) { icon::MIC_OFF } else { icon::MIC }, if v.mic == Some(true) { "Muted".into() } else { "On".into() }, true),
         "nightlight" => s(icon::SUNSET, "Windows".into(), false),
-        "hullsettings" => s(icon::SLIDERS, "Open".into(), false),
-        "mixer" => s(icon::MIXER, match v.sound.apps.iter().filter(|a| !a.path.is_empty()).count() { 0 => "Sound".into(), 1 => "1 app".into(), n => format!("{n} apps") }, false),
-        "project" => s(icon::PROJECT, v.projection.and_then(|p| extra::PROJECTIONS.iter().find(|x| x.0 == p)).map(|x| x.2.to_string()).unwrap_or_else(|| "Screens".into()), false),
-        "cast" => s(icon::CAST, "Wireless".into(), false),
+        "hullsettings" => s(icon::SLIDERS, "Ouvrir".into(), false),
+        "mixer" => s(icon::MIXER, match v.sound.apps.iter().filter(|a| !a.path.is_empty()).count() { 0 => "Son".into(), 1 => "1 appli".into(), n => format!("{n} applis") }, false),
+        "project" => s(icon::PROJECT, v.projection.and_then(|p| extra::PROJECTIONS.iter().find(|x| x.0 == p)).map(|x| x.2.to_string()).unwrap_or_else(|| "Écrans".into()), false),
+        "cast" => s(icon::CAST, "Sans fil".into(), false),
         "keyboard" => s(icon::KEYBOARD, v.layout.as_ref().map(|l| l.short.clone()).unwrap_or_default(), false),
-        "screenshot" => s(icon::CROP, "Choose area".into(), false),
+        "screenshot" => s(icon::CROP, "Choisir zone".into(), false),
         "record" => s(icon::RECORD, "Snipping Tool".into(), false),
         "color-picker" => s(icon::DROPPER, "Any colour".into(), false),
         "lock" => s(icon::LOCK, "Now".into(), false),
@@ -396,10 +396,10 @@ fn spec(v: &View, id: &str) -> Spec {
         },
         "battery" => {
             let sub = match v.snap.battery {
-                Some(b) if b.charging => "Charging".to_string(),
-                Some(b) if b.on_ac => "Plugged in".into(),
-                Some(_) => "On battery".into(),
-                None => "None".into(),
+                Some(b) if b.charging => "En charge".to_string(),
+                Some(b) if b.on_ac => "Branchée".into(),
+                Some(_) => "Sur batterie".into(),
+                None => "Aucune".into(),
             };
             s(icon::BATTERY, sub, false)
         }
@@ -412,36 +412,36 @@ fn spec(v: &View, id: &str) -> Spec {
 fn brief(v: &View, id: &str, sp: &Spec) -> String {
     let told = || v.tell(id).map(|t| t.value.clone()).filter(|s| !s.is_empty());
     let name = match id {
-        "dnd" => "Quiet",
-        "dark" => "Dark",
-        "awake" => "Awake",
-        "mic" if v.mic == Some(true) => "Muted",
-        "mic" => "Mic",
-        "hullsettings" => "Settings",
-        "mixer" => "Mixer",
-        "keyboard" => "Keyboard",
-        "hotspot" => "Hotspot",
-        "record" => "Record",
-        "color-picker" => "Colour",
-        "accessibility" => "Accessible",
-        "event" => "No events",
-        "limits" => "AI limits",
-        "disk" => "Disk",
+        "dnd" => "Silence",
+        "dark" => "Sombre",
+        "awake" => "Éveillé",
+        "mic" if v.mic == Some(true) => "Coupé",
+        "mic" => "Micro",
+        "hullsettings" => "Paramètres",
+        "mixer" => "Mixeur",
+        "keyboard" => "Clavier",
+        "hotspot" => "Partage",
+        "record" => "Enreg.",
+        "color-picker" => "Pipette",
+        "accessibility" => "Access.",
+        "event" => "Aucun évt",
+        "limits" => "Limites IA",
+        "disk" => "Disque",
         _ => sp.label,
     };
     match id {
         // Whom it is connected to, when there is room for the name.
-        "wifi" | "bluetooth" if sp.on.unwrap_or(0.0) > 0.5 && !matches!(sp.sub.as_str(), "On" | "Off" | "None") && draw::measure(&sp.sub, &tile_text()) <= TILE_TEXT => sp.sub.clone(),
+        "wifi" | "bluetooth" if sp.on.unwrap_or(0.0) > 0.5 && !matches!(sp.sub.as_str(), "Activé" | "Désactivé" | "Aucun") && draw::measure(&sp.sub, &tile_text()) <= TILE_TEXT => sp.sub.clone(),
         "keyboard" if !sp.sub.is_empty() => sp.sub.clone(),
         "project" => match v.projection {
-            Some(extra::Projection::PcOnly) => "PC only".into(),
-            Some(extra::Projection::SecondOnly) => "Second only".into(),
+            Some(extra::Projection::PcOnly) => "PC seul".into(),
+            Some(extra::Projection::SecondOnly) => "2e écran".into(),
             Some(_) => sp.sub.clone(),
             None => name.into(),
         },
         "battery" => sp.sub.clone(),
-        "todo" if !v.todos.is_empty() => told().map(|n| format!("{n} to do")).unwrap_or_else(|| "All done".into()),
-        "todo" => "To do".into(),
+        "todo" if !v.todos.is_empty() => told().map(|n| format!("{n} à faire")).unwrap_or_else(|| "Tout fait".into()),
+        "todo" => "Tâches".into(),
         _ if extras::is_mine(id) => told().unwrap_or_else(|| name.into()),
         _ => name.into(),
     }
@@ -811,7 +811,7 @@ fn draw_control(c: &mut draw::Canvas, v: &View, p: &Placed, hits: &mut Vec<(R, A
             head_row(c, v, id, r, hits);
             let apps = &v.sound.apps;
             if apps.is_empty() {
-                c.text("Nothing is playing sound", r.x, r.y + 44.0, r.w, r.h - 50.0, &Text::new(12.0, theme::muted()).center());
+                c.text("Aucun son en cours", r.x, r.y + 44.0, r.w, r.h - 50.0, &Text::new(12.0, theme::muted()).center());
             }
             for (i, _) in apps.iter().take(4).enumerate() {
                 app_row(c, v, i, R::new(r.x + 10.0, r.y + 44.0 + i as f32 * 32.0, r.w - 20.0, 32.0), hits);
@@ -833,7 +833,7 @@ fn draw_control(c: &mut draw::Canvas, v: &View, p: &Placed, hits: &mut Vec<(R, A
                     }
                     Some(Err(wifi::Why::Location)) => note(c, "Turn on location in Windows to list networks"),
                     Some(Err(_)) => note(c, "No networks"),
-                    None => note(c, "Looking for networks…"),
+                    None => note(c, "Recherche des réseaux…"),
                 }
             } else {
                 match &v.devices {
@@ -918,7 +918,7 @@ fn bar(c: &mut draw::Canvas, r: R, value: Option<f32>, muted: bool, label: bool,
     let fw = (r.w * f).max(if f > 0.0 { 24.0 } else { 0.0 });
     // Muted, how loud it would be is a grey: nothing is on.
     let (fill, over) = if muted { (theme::fill_sel(), theme::text()) } else { (theme::accent(), theme::on_accent()) };
-    let t = if !label { String::new() } else if muted { "Muted".to_string() } else { value.map(|v| format!("{:.0}", v * 100.0)).unwrap_or_default() };
+    let t = if !label { String::new() } else if muted { "Muet".to_string() } else { value.map(|v| format!("{:.0}", v * 100.0)).unwrap_or_default() };
     let contents = |c: &mut draw::Canvas, icon: draw::Color, number: draw::Color| {
         draw_icon(c, r.x + 21.0, r.cy(), icon);
         c.text(&t, r.right() - 64.0, r.y, 50.0, r.h, &Text::new(12.0, number).w(500).num().right());
@@ -961,7 +961,7 @@ fn media(c: &mut draw::Canvas, v: &View, r: R, size: Size, hits: &mut Vec<(R, Ac
         // Editing, with nothing playing: where it will show.
         c.rrect(art.x, art.y, art.w, art.h, round::CHIP, theme::fill_sel());
         c.icon(icon::PLAY, art.cx(), art.cy(), 16.0, theme::faint(), 1.8);
-        c.text("Now playing", art.right() + 12.0, r.y, r.right() - art.right() - 20.0, r.h, &Text::new(12.5, theme::muted()).w(500));
+        c.text("Lecture en cours", art.right() + 12.0, r.y, r.right() - art.right() - 20.0, r.h, &Text::new(12.5, theme::muted()).w(500));
         return;
     };
     match &v.art {
@@ -1237,7 +1237,7 @@ fn rows(v: &View, d: Detail) -> Vec<Row> {
     let mut out = Vec::new();
     match d {
         Detail::Wifi => match &v.nets {
-            _ if !radio_on(v.snap.wifi) => out.push(Row::Note("Wi-Fi is off. Turn it on to see networks.".into())),
+            _ if !radio_on(v.snap.wifi) => out.push(Row::Note("Le Wi-Fi est désactivé. Activez-le pour voir les réseaux.".into())),
             Some(Ok(n)) if !n.is_empty() => {
                 for (i, n) in n.iter().enumerate() {
                     out.push(Row::Net(i));
@@ -1246,17 +1246,17 @@ fn rows(v: &View, d: Detail) -> Vec<Row> {
                     }
                 }
             }
-            Some(Ok(_)) => out.push(Row::Note("No networks in reach.".into())),
+            Some(Ok(_)) => out.push(Row::Note("Aucun réseau à portée.".into())),
             Some(Err(wifi::Why::Location)) => {
-                out.push(Row::Note("Windows lists networks only while location is on for desktop apps.".into()));
+                out.push(Row::Note("Windows affiche les réseaux uniquement si la localisation est activée.".into()));
                 out.push(Row::Button(Act::Location, "Open location settings", icon::SETTINGS));
             }
-            Some(Err(_)) => out.push(Row::Note("This PC has no Wi-Fi adapter that answers.".into())),
-            None => out.push(Row::Note("Looking for networks…".into())),
+            Some(Err(_)) => out.push(Row::Note("Aucune carte Wi-Fi disponible sur ce PC.".into())),
+            None => out.push(Row::Note("Recherche des réseaux…".into())),
         },
         Detail::Bluetooth => {
             if !radio_on(v.snap.bluetooth) {
-                out.push(Row::Note("Bluetooth is off. Turn it on to see devices.".into()));
+                out.push(Row::Note("Le Bluetooth est désactivé. Activez-le pour voir les appareils.".into()));
                 return out;
             }
             if v.pin.is_some() {
@@ -1271,16 +1271,16 @@ fn rows(v: &View, d: Detail) -> Vec<Row> {
                         }
                     }
                     if list.is_empty() && !v.looking {
-                        out.push(Row::Note("No devices yet.".into()));
+                        out.push(Row::Note("Aucun appareil pour l'instant.".into()));
                     }
                 }
-                None => out.push(Row::Note("Reading the devices…".into())),
+                None => out.push(Row::Note("Chargement des appareils…".into())),
             }
             if v.looking || !v.found.is_empty() {
-                out.push(Row::Label("Nearby"));
+                out.push(Row::Label("À proximité"));
                 out.extend((0..v.found.len()).map(Row::Found));
                 if v.looking && v.found.is_empty() {
-                    out.push(Row::Note("Looking… put the device in pairing mode.".into()));
+                    out.push(Row::Note("Recherche… mettez l'appareil en mode appairage.".into()));
                 }
             }
             if !v.looking {
@@ -1293,27 +1293,27 @@ fn rows(v: &View, d: Detail) -> Vec<Row> {
                 out.push(Row::Mic);
             }
             if !v.sound.outputs.is_empty() {
-                out.push(Row::Label("Output"));
+                out.push(Row::Label("Sortie audio"));
                 out.extend((0..v.sound.outputs.len()).map(Row::Output));
             }
-            out.push(Row::Label("Apps"));
+            out.push(Row::Label("Applications"));
             out.extend((0..v.sound.apps.len()).map(Row::App));
             if v.sound.apps.is_empty() {
-                out.push(Row::Note("Nothing is playing sound.".into()));
+                out.push(Row::Note("Aucun son en cours.".into()));
             }
         }
         Detail::Project => {
             out.extend((0..extra::PROJECTIONS.len()).map(Row::Proj));
             if v.screens < 2 {
-                out.push(Row::Note("No second screen is connected.".into()));
+                out.push(Row::Note("Aucun second écran connecté.".into()));
             }
-            out.push(Row::Button(Act::Toggle("cast"), "Cast to a wireless display", icon::CAST));
+            out.push(Row::Button(Act::Toggle("cast"), "Diffuser sur un écran sans fil", icon::CAST));
         }
         Detail::Keyboard => out.extend((0..v.layouts.len()).map(Row::Lay)),
         Detail::Screens => {
             out.extend((0..v.lights.len()).map(Row::Screen));
             if v.lights.is_empty() {
-                out.push(Row::Note("No screen here lets a program change its brightness. Some monitors have it switched off: look for DDC/CI in the monitor's own menu.".into()));
+                out.push(Row::Note("Aucun écran ne permet le réglage logiciel de la luminosité (vérifiez DDC/CI dans le menu du moniteur).".into()));
             }
         }
         Detail::Load => out.extend((0..3 + v.load.disks.len()).map(Row::Meter)),
@@ -1333,7 +1333,7 @@ fn rows(v: &View, d: Detail) -> Vec<Row> {
             out.extend((0..v.todos.len()).filter(|i| !v.todos[*i].done).map(Row::Todo));
             out.extend((0..v.todos.len()).filter(|i| v.todos[*i].done).map(Row::Todo));
             if v.todos.is_empty() {
-                out.push(Row::Note("Nothing to do.".into()));
+                out.push(Row::Note("Rien à faire.".into()));
             }
             out.push(Row::TodoDo);
         }
@@ -1429,7 +1429,7 @@ pub fn paint_detail(c: &mut draw::Canvas, v: &View, d: Detail, hits: &mut Vec<(R
         if v.amount(id) > 0.5 && working {
             // Looking: said, with the ring of dots turning.
             c.spinner(rx - 14.0, y0 + 16.0, 7.0, theme::accent());
-            c.text("Scanning…", rx - 112.0, y0, 84.0, 32.0, &Text::new(11.5, theme::muted()).right());
+            c.text("Recherche…", rx - 112.0, y0, 84.0, 32.0, &Text::new(11.5, theme::muted()).right());
         } else if v.amount(id) > 0.5 && d == Detail::Wifi {
             let b = R::new(rx - 30.0, y0 + 1.0, 30.0, 30.0);
             if v.hot(Act::Rescan) {
@@ -1530,7 +1530,7 @@ fn detail_row(c: &mut draw::Canvas, v: &View, row: &Row, r: R, hits: &mut Vec<(R
                 let room = f.w - 52.0;
                 c.push_clip(R::new(f.x + 10.0, f.y, room, f.h));
                 if show.is_empty() {
-                    c.text("Password", f.x + 14.0, f.y, room, f.h, &t.color(theme::dim()));
+                    c.text("Mot de passe", f.x + 14.0, f.y, room, f.h, &t.color(theme::dim()));
                 } else {
                     c.text(&show, f.x + 10.0 - (tw - room + 4.0).max(0.0), f.y, tw + 4.0, f.h, &t);
                 }
@@ -1577,7 +1577,7 @@ fn detail_row(c: &mut draw::Canvas, v: &View, row: &Row, r: R, hits: &mut Vec<(R
                 b(Act::DevConnect(*i), if v.busy_dev.as_deref() == Some(d.id.as_str()) { "Working…" } else if d.connected { "Disconnect" } else { "Connect" }, x, half, y, !d.connected, false, c, hits);
                 b(Act::DevForget(*i), "Forget", x + half + 8.0, half, y, false, true, c, hits);
             } else {
-                c.text(if d.connected { "In use" } else { "Connects when used" }, x, y, half + 8.0, 30.0, &Text::new(11.5, theme::muted()));
+                c.text(if d.connected { "Connecté" } else { "Connexion à la demande" }, x, y, half + 8.0, 30.0, &Text::new(11.5, theme::muted()));
                 b(Act::DevForget(*i), "Forget", x + half + 8.0, half, y, false, true, c, hits);
             }
         }
@@ -1596,7 +1596,7 @@ fn detail_row(c: &mut draw::Canvas, v: &View, row: &Row, r: R, hits: &mut Vec<(R
             let Some((pin, typed)) = &v.pin else { return };
             let p = R::new(r.x + 2.0, r.y + 2.0, r.w - 4.0, r.h - 8.0);
             c.card(p, round::CARD, false, 0.0);
-            c.text(if *typed { "Type this on the device" } else { "Does the device show this number?" }, p.x + 14.0, p.y + 8.0, p.w - 28.0, 18.0, &Text::new(12.0, theme::muted()));
+            c.text(if *typed { "Saisissez ce code sur l'appareil" } else { "Ce code s'affiche-t-il sur l'appareil ?" }, p.x + 14.0, p.y + 8.0, p.w - 28.0, 18.0, &Text::new(12.0, theme::muted()));
             c.text(pin, p.x + 14.0, p.y + 28.0, 140.0, 44.0, &Text::new(22.0, theme::text()).w(600).mono());
             if !*typed {
                 b(Act::Pin(true), "Yes", p.right() - 138.0, 60.0, p.y + 38.0, true, false, c, hits);
@@ -1608,9 +1608,9 @@ fn detail_row(c: &mut draw::Canvas, v: &View, row: &Row, r: R, hits: &mut Vec<(R
             let p = R::new(r.x, r.y + 4.0, r.w, r.h - 4.0);
             let done = v.todos.iter().any(|t| t.done);
             let w = if done { (p.w - 6.0) / 2.0 } else { p.w };
-            row_button(c, v, Act::TodoAdd, "Add something", icon::PLUS, R::new(p.x, p.y, w, p.h), hits);
+            row_button(c, v, Act::TodoAdd, "Ajouter une tâche", icon::PLUS, R::new(p.x, p.y, w, p.h), hits);
             if done {
-                row_button(c, v, Act::TodoClear, "Clear what is done", icon::TRASH, R::new(p.right() - w, p.y, w, p.h), hits);
+                row_button(c, v, Act::TodoClear, "Effacer terminées", icon::TRASH, R::new(p.right() - w, p.y, w, p.h), hits);
             }
         }
         Row::Volume => slider(c, v, "volume", R::new(r.x, r.y + 2.0, r.w, 40.0), hits),
@@ -1625,7 +1625,7 @@ fn detail_row(c: &mut draw::Canvas, v: &View, row: &Row, r: R, hits: &mut Vec<(R
             let act = Act::Toggle("mic");
             row_bg(c, r, v.hot(act), false);
             c.icon(if muted { icon::MIC_OFF } else { icon::MIC }, r.x + 20.0, r.cy(), 16.0, if muted { theme::DANGER } else { theme::text_2() }, 1.7);
-            c.text("Microphone", r.x + 40.0, r.y, 160.0, r.h, &Text::new(12.5, theme::text()));
+            c.text("Micro", r.x + 40.0, r.y, 160.0, r.h, &Text::new(12.5, theme::text()));
             switch(c, R::new(r.right() - 46.0, r.cy() - 10.0, 36.0, 20.0), 1.0 - v.amount("mic"), v.hot(act));
             hits.push((r, act));
         }
@@ -1650,7 +1650,7 @@ fn detail_row(c: &mut draw::Canvas, v: &View, row: &Row, r: R, hits: &mut Vec<(R
             let (ic, name, value, sub, part, g) = match i {
                 0 => (icon::CPU, "Processor".to_string(), extras::percent(l.cpu), String::new(), l.cpu, Some(v.graphs[0].clone())),
                 1 => (icon::MEMORY, "Memory".into(), extras::percent(l.memory), used_of(l), l.memory, Some(v.graphs[1].clone())),
-                2 => (icon::TRAFFIC, "Network".into(), String::new(), format!("↓ {}  ↑ {}", sys::load::speed(l.down), sys::load::speed(l.up)), 0.0, Some(extras::scaled(&v.graphs[2]))),
+                2 => (icon::TRAFFIC, "Réseau".into(), String::new(), format!("↓ {}  ↑ {}", sys::load::speed(l.down), sys::load::speed(l.up)), 0.0, Some(extras::scaled(&v.graphs[2]))),
                 n => {
                     let Some(d) = l.disks.get(n - 3) else { return };
                     (icon::DISK, format!("Disk {}:", d.letter), extras::percent(d.full()), format!("{} free", sys::load::size(d.free)), d.full(), None)
@@ -1697,7 +1697,7 @@ fn detail_row(c: &mut draw::Canvas, v: &View, row: &Row, r: R, hits: &mut Vec<(R
         }
         Row::Clock => {
             let t = v.tell("timer").cloned();
-            let (value, level, full) = t.filter(|_| v.timer).map(|t| (t.value, t.level.unwrap_or(0.0), t.full)).unwrap_or(("0:00".into(), 0.0, "How long? Or type it in the search: timer 1h30 tea".into()));
+            let (value, level, full) = t.filter(|_| v.timer).map(|t| (t.value, t.level.unwrap_or(0.0), t.full)).unwrap_or(("0:00".into(), 0.0, "Quelle durée ? Ou tapez dans la recherche : timer 1h30 thé".into()));
             c.text(&value, r.x, r.y + 2.0, r.w, 42.0, &Text::new(34.0, if v.timer { theme::text() } else { theme::dim() }).w(600).num().center());
             c.text(&full, r.x, r.y + 46.0, r.w, 18.0, &Text::new(12.0, theme::muted()).center());
             meter(c, R::new(r.x + 30.0, r.y + 71.0, r.w - 60.0, 5.0), level, theme::accent());
@@ -1756,7 +1756,7 @@ pub fn paint_grid(c: &mut draw::Canvas, v: &View, page_x: f32, hits: &mut Vec<(R
                 if v.editing && placed.is_empty() {
                     let r = R::new(x0 + off, top, INNER, 56.0);
                     c.card(r, round::CARD, false, 0.0);
-                    c.text("A new page: drag controls here", r.x, r.y, r.w, r.h, &Text::new(12.0, theme::muted()).center());
+                    c.text("Nouvelle page : glissez des contrôles ici", r.x, r.y, r.w, r.h, &Text::new(12.0, theme::muted()).center());
                 }
                 hits.extend(clipped(own, R::new(clip.x, clip.y - 7.0, clip.w, clip.h + 7.0)));
                 out = (placed, page_range(&v.controls, p).1);
@@ -1818,44 +1818,44 @@ pub fn landing(c: &mut draw::Canvas, placed: &[Placed], t: usize, x0: f32, y0: f
 /// Above the controls while they are edited: what can be done, back to the defaults, and done. Up here nothing covers them.
 fn edit_head(c: &mut draw::Canvas, v: &View, x0: f32, y: f32, hits: &mut Vec<(R, Act)>) {
     let t = Text::new(14.0, theme::text()).w(600);
-    c.text("Edit controls", x0, y - 4.0, 140.0, 20.0, &t);
-    c.text("Drag to move", x0, y + 15.0, 120.0, 16.0, &Text::new(11.5, theme::muted()));
-    let i = R::new(x0 + draw::measure("Edit controls", &t) + 4.0, y - 5.0, 22.0, 22.0);
+    c.text("Modifier les contrôles", x0, y - 4.0, 140.0, 20.0, &t);
+    c.text("Glisser pour déplacer", x0, y + 15.0, 120.0, 16.0, &Text::new(11.5, theme::muted()));
+    let i = R::new(x0 + draw::measure("Modifier les contrôles", &t) + 4.0, y - 5.0, 22.0, 22.0);
     c.icon(icon::INFO, i.cx(), i.cy(), 14.0, if v.hot(Act::Hint) { theme::text() } else { theme::faint() }, 1.6);
     hits.push((i, Act::Hint));
     let done = R::new(x0 + INNER - 62.0, y - 3.0, 62.0, 32.0);
     c.with_transform(press_scale(v, Act::Done), done.cx(), done.cy(), 0.0, 0.0, |c| {
         c.rrect(done.x, done.y, done.w, done.h, round::ROW, if v.hot(Act::Done) { theme::accent().alpha(0.88) } else { theme::accent() });
-        c.text("Done", done.x, done.y, done.w, done.h, &Text::new(12.5, theme::on_accent()).w(600).center());
+        c.text("Terminé", done.x, done.y, done.w, done.h, &Text::new(12.5, theme::on_accent()).w(600).center());
     });
     hits.push((done, Act::Done));
     let hot = v.hot(Act::ResetControls);
     let t = Text::new(12.5, if hot { theme::text() } else { theme::muted() }).w(500);
-    let w = draw::measure("Reset", &t) + 20.0;
+    let w = draw::measure("Réinitialiser", &t) + 20.0;
     let r = R::new(done.x - 4.0 - w, done.y, w, 32.0);
     if hot {
         c.rrect(r.x, r.y, r.w, r.h, round::ROW, theme::fill_hover());
     }
-    c.text("Reset", r.x, r.y, r.w, r.h, &t.center());
+    c.text("Réinitialiser", r.x, r.y, r.w, r.h, &t.center());
     hits.push((r, Act::ResetControls));
 }
 
 /// The controls that are hidden, in a panel of their own at `p`: a click or a drag shows one, and one dragged here is hidden.
 pub fn paint_side(c: &mut draw::Canvas, v: &View, p: R, hits: &mut Vec<(R, Act)>) {
     let x0 = p.x + PAD;
-    c.text("Hidden", x0, p.y + PAD - 4.0, INNER, 20.0, &Text::new(14.0, theme::text()).w(600));
+    c.text("Masqués", x0, p.y + PAD - 4.0, INNER, 20.0, &Text::new(14.0, theme::text()).w(600));
     let miss = missing(v);
     // What the one under the pointer is for; it may be hidden here because it is out there.
     let cfg = config::get();
     let pointed = miss.iter().find(|i| v.hot(Act::Add(**i))).map(|i| config::CONTROLS[*i].id);
     let sub = match pointed {
         Some(id) => match cfg.zone_of(id) {
-            Some(0..=2) => "On the top bar now",
-            Some(_) => "On the dock now",
+            Some(0..=2) => "Sur la barre supérieure",
+            Some(_) => "Sur le dock",
             None => about(id),
         },
-        None if miss.is_empty() => "Every control is shown",
-        None => "Click or drag one to show it",
+        None if miss.is_empty() => "Tous les contrôles sont affichés",
+        None => "Cliquez ou glissez pour afficher",
     };
     c.text(sub, x0, p.y + PAD + 15.0, INNER, 16.0, &Text::new(11.5, theme::muted()));
     let (_, all, shown) = side_height(v, p.h);
@@ -1888,7 +1888,7 @@ pub fn paint_side(c: &mut draw::Canvas, v: &View, p: R, hits: &mut Vec<(R, Act)>
     if v.hiding {
         c.rrect_line(d.x, d.y, d.w, d.h, round::CARD, theme::accent(), 1.0);
     }
-    c.text(if v.hiding { "Let go to hide it" } else { "Drag a control here to hide it" }, d.x, d.y, d.w, d.h, &Text::new(12.0, if v.hiding { theme::text() } else { theme::muted() }).center());
+    c.text(if v.hiding { "Relâchez pour masquer" } else { "Glissez un contrôle ici pour le masquer" }, d.x, d.y, d.w, d.h, &Text::new(12.0, if v.hiding { theme::text() } else { theme::muted() }).center());
 }
 
 /// One page's controls.
@@ -1929,7 +1929,7 @@ fn footer(c: &mut draw::Canvas, v: &View, x0: f32, mut y: f32, hits: &mut Vec<(R
             let t = if b.charging { format!("{p}% · Charging") } else if b.on_ac { format!("{p}% · Plugged in") } else { format!("{p}%") };
             c.text(&t, x0 + 32.0, y, 150.0, 32.0, &Text::new(12.0, theme::muted()).num());
         }
-        None => c.text("Plugged in", x0, y, 150.0, 32.0, &Text::new(12.0, theme::muted())),
+        None => c.text("Branchée", x0, y, 150.0, 32.0, &Text::new(12.0, theme::muted())),
     }
     // The last one's icon is as far from the panel's side as from its bottom.
     let mut bx = M + W - FOOT_END - FOOT_H * 4.0 - 4.0 * 3.0;

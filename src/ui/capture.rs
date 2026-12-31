@@ -218,14 +218,14 @@ fn render(a: &mut App) {
             }
             cv.image(img, r, round::CHIP, 1.0);
             let x = well.right() + 14.0;
-            cv.text("Screenshot", x, M + 11.0, 120.0, 20.0, &Text::new(13.0, theme::text()).w(600));
+            cv.text("Capture d'écran", x, M + 11.0, 120.0, 20.0, &Text::new(13.0, theme::text()).w(600));
             cv.text(&format!("{} × {}", size.0, size.1), x, M + 27.0, 120.0, 22.0, &Text::new(11.5, theme::muted()).num());
             for (i, (h, ic)) in [(Hit::Draw, icon::PENCIL), (Hit::Save, icon::SAVE)].into_iter().enumerate() {
                 let b = R::new(x + i as f32 * 38.0, M + H - PAD - 32.0, 32.0, 32.0);
                 button(cv, b, ic, hover == Some(h));
                 hits.push((b, h));
             }
-            cv.text("Drag it anywhere", x + 80.0, M + H - PAD - 32.0, W - (x + 80.0 - M) - 6.0, 32.0, &Text::new(11.0, theme::muted()));
+            cv.text("Glissez-la où vous voulez", x + 80.0, M + H - PAD - 32.0, W - (x + 80.0 - M) - 6.0, 32.0, &Text::new(11.0, theme::muted()));
             let b = R::new(M + W - 38.0, M + 12.0, 26.0, 26.0);
             if hover == Some(Hit::Close) {
                 cv.rrect(b.x, b.y, b.w, b.h, round::ROW, theme::fill_hover());
@@ -285,7 +285,7 @@ fn save(png: Arc<Vec<u8>>) {
             let _ = std::fs::create_dir_all(&d);
             std::fs::write(d.join(name), &*png).is_ok()
         });
-        ui_call(move || if done { island::hint(icon::SAVE, "Saved to Screenshots") } else { island::hint(icon::WARN, "It could not be saved") });
+        ui_call(move || if done { island::hint(icon::SAVE, "Enregistrée dans Captures d'écran") } else { island::hint(icon::WARN, "Impossible d'enregistrer") });
     });
 }
 
@@ -498,7 +498,7 @@ fn finish(then: impl FnOnce(Arc<Vec<u8>>, Vec<u8>) + Send + 'static) {
         let dib = clip::dib_of(&img);
         let png = if strokes.is_empty() { png } else { Arc::new(clip::bmp_of(&dib).and_then(|b| image::to_png(&b)).unwrap_or_default()) };
         if png.is_empty() {
-            return ui_call(|| island::hint(icon::WARN, "The picture could not be made"));
+            return ui_call(|| island::hint(icon::WARN, "Impossible de créer l'image"));
         }
         ui_call(move || then(png, dib));
     });
@@ -510,7 +510,7 @@ fn edit_act(h: Hit) {
         Hit::Copy => finish(|png, dib| {
             let h = with_app(|a| a.clip.hwnd).unwrap_or_default();
             if clip::write_picture(h, &png, &dib) {
-                island::hint(icon::CLIPBOARD, "Copied with what you drew");
+                island::hint(icon::CLIPBOARD, "Copiée avec vos annotations");
             }
         }),
         Hit::Save => finish(|png, _| save(png)),

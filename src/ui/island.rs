@@ -104,7 +104,7 @@ pub fn clock() -> (String, String) {
 }
 
 pub fn date_t() -> Text {
-    Text::new(12.5, theme::muted()).num()
+    Text::new(12.5, theme::text()).num()
 }
 pub fn time_t() -> Text {
     Text::new(12.5, theme::text()).w(600).num()
@@ -396,14 +396,14 @@ pub fn draw_content(c: &mut draw::Canvas, pill: R, show: &Show, lv: f32) {
                 }
                 // Every number has the same room, so the line keeps its length while it fills.
                 let t = Text::new(12.5, if value.is_some() { theme::text() } else { theme::muted() }).w(500).num().right();
-                let nw = draw::measure(if value.is_some() { "100" } else { "Muted" }, &t).ceil() + 1.0;
+                let nw = draw::measure(if value.is_some() { "100" } else { "Muet" }, &t).ceil() + 1.0;
                 let (tx, nx) = (pill.x + 42.0, pill.right() - 16.0 - nw);
                 let tw = nx - 12.0 - tx;
                 c.rrect(tx, cy - 3.0, tw, 6.0, 3.0, theme::fill_sel().alpha(1.4));
                 if value.is_some() {
                     c.rrect(tx, cy - 3.0, (tw * lv).max(6.0), 6.0, 3.0, theme::accent());
                 }
-                let label = value.map(|v| format!("{:.0}", v * 100.0)).unwrap_or_else(|| "Muted".into());
+                let label = value.map(|v| format!("{:.0}", v * 100.0)).unwrap_or_else(|| "Muet".into());
                 c.text(&label, nx, pill.y, nw, pill.h, &t);
             }
             Show::Note(it) => {

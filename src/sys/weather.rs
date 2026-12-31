@@ -45,21 +45,21 @@ pub enum Sky {
 /// What a WMO weather code stands for. Pure.
 pub fn sky(code: u32) -> (Sky, &'static str) {
     match code {
-        0 => (Sky::Clear, "Clear"),
-        1 => (Sky::Clear, "Mostly clear"),
-        2 => (Sky::Partly, "Partly cloudy"),
-        3 => (Sky::Cloud, "Cloudy"),
-        45 | 48 => (Sky::Fog, "Fog"),
-        51 | 53 | 55 => (Sky::Rain, "Drizzle"),
-        56 | 57 | 66 | 67 => (Sky::Rain, "Freezing rain"),
-        61 => (Sky::Rain, "Light rain"),
-        63 => (Sky::Rain, "Rain"),
-        65 => (Sky::Rain, "Heavy rain"),
-        71 | 73 | 75 | 77 => (Sky::Snow, "Snow"),
-        80..=82 => (Sky::Rain, "Showers"),
-        85 | 86 => (Sky::Snow, "Snow showers"),
-        95..=99 => (Sky::Storm, "Thunderstorm"),
-        _ => (Sky::Cloud, "Cloudy"),
+        0 => (Sky::Clear, "Dégagé"),
+        1 => (Sky::Clear, "Peu nuageux"),
+        2 => (Sky::Partly, "Éclaircies"),
+        3 => (Sky::Cloud, "Nuageux"),
+        45 | 48 => (Sky::Fog, "Brouillard"),
+        51 | 53 | 55 => (Sky::Rain, "Bruine"),
+        56 | 57 | 66 | 67 => (Sky::Rain, "Pluie verglaçante"),
+        61 => (Sky::Rain, "Pluie faible"),
+        63 => (Sky::Rain, "Pluie"),
+        65 => (Sky::Rain, "Forte pluie"),
+        71 | 73 | 75 | 77 => (Sky::Snow, "Neige"),
+        80..=82 => (Sky::Rain, "Averses"),
+        85 | 86 => (Sky::Snow, "Averses de neige"),
+        95..=99 => (Sky::Storm, "Orage"),
+        _ => (Sky::Cloud, "Nuageux"),
     }
 }
 

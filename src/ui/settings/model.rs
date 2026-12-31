@@ -12,17 +12,17 @@ use crate::util;
 
 /// The pages: id (for `hull settings <page>` and the search palette), name, icon.
 pub const PAGES: [(&str, &str, &str); 11] = [
-    ("layout", "Layout", icon::DOCK),
-    ("look", "Look", icon::CONTRAST),
-    ("island", "Island", icon::ISLAND),
-    ("control", "Control centre", icon::CONTROLS),
+    ("layout", "Disposition", icon::DOCK),
+    ("look", "Apparence", icon::CONTRAST),
+    ("island", "Îlot", icon::ISLAND),
+    ("control", "Centre de contrôle", icon::CONTROLS),
     ("notifications", "Notifications", icon::BELL),
-    ("day", "Weather and calendar", icon::CLOUD_SUN),
-    ("limits", "AI limits", icon::GAUGE),
-    ("tools", "Search and tools", icon::SEARCH),
-    ("shortcuts", "Shortcuts", icon::KEYBOARD),
-    ("system", "System", icon::SETTINGS),
-    ("about", "Updates and about", icon::INFO),
+    ("day", "Météo et calendrier", icon::CLOUD_SUN),
+    ("limits", "Limites IA", icon::GAUGE),
+    ("tools", "Recherche et outils", icon::SEARCH),
+    ("shortcuts", "Raccourcis", icon::KEYBOARD),
+    ("system", "Système", icon::SETTINGS),
+    ("about", "Mises à jour", icon::INFO),
 ];
 pub const P_LAYOUT: usize = 0;
 pub const P_LOOK: usize = 1;
@@ -56,10 +56,10 @@ pub const OLD_PAGES: [(&str, usize, Option<bool>); 12] = [
 
 /// What can be added to the bar and the dock, sorted for whoever looks through it: what is asked for most is first.
 pub const ADDS: [(&str, &[&str]); 4] = [
-    ("Your day", &["clock", "weather", "event", "timer", "todo", "media"]),
-    ("This PC", &["cpu", "memory", "network", "disk", "in-use", "limits"]),
-    ("Switches", &["wifi", "bluetooth", "volume", "brightness", "dnd", "dark", "nightlight", "awake", "airplane", "mic", "mixer", "keyboard", "hotspot", "project", "cast", "screenshot", "record", "color-picker", "lock"]),
-    ("Parts of Hull", &["search", "status", "bell", "tray", "shelf", "desktops", "app", "island"]),
+    ("Votre journée", &["clock", "weather", "event", "timer", "todo", "media"]),
+    ("Ce PC", &["cpu", "memory", "network", "disk", "in-use", "limits"]),
+    ("Interrupteurs", &["wifi", "bluetooth", "volume", "brightness", "dnd", "dark", "nightlight", "awake", "airplane", "mic", "mixer", "keyboard", "hotspot", "project", "cast", "screenshot", "record", "color-picker", "lock"]),
+    ("Éléments Hull", &["search", "status", "bell", "tray", "shelf", "desktops", "app", "island"]),
 ];
 
 /// A page by its id, or by the one it had.
@@ -68,9 +68,9 @@ pub fn page_of(id: &str) -> Option<(usize, Option<bool>)> {
 }
 
 /// Where an item can be: nowhere, the bar or the dock; then where on it. The island belongs to the bar.
-pub const HOSTS: [&str; 3] = ["Off", "Top bar", "Dock"];
-const BAR_SPOTS: [&str; 3] = ["Left", "Centre", "Right"];
-const DOCK_SPOTS: [&str; 4] = ["Far left", "Left", "Right", "Far right"];
+pub const HOSTS: [&str; 3] = ["Masqué", "Barre", "Dock"];
+const BAR_SPOTS: [&str; 3] = ["Gauche", "Centre", "Droite"];
+const DOCK_SPOTS: [&str; 4] = ["Tout à gauche", "Gauche", "Droite", "Tout à droite"];
 /// The zones of `DOCK_SPOTS` (see `Config::zone_of`).
 const DOCK_ZONES: [usize; 4] = [5, 3, 4, 6];
 /// Where an item first goes on the top bar, and on the dock.
@@ -234,6 +234,8 @@ pub fn toggle_value(c: &Config, key: &str, sign_in: bool) -> bool {
         "clock_24h" => c.clock_24h,
         "limit_emails" => c.limit_emails,
         "dock_auto_hide" => c.dock_auto_hide,
+        "dock_dodge" => c.dock_dodge,
+        "dock_extras" => c.dock_extras,
         "bar_auto_hide" => c.bar_auto_hide,
         "dock_reserve" => c.dock_reserve,
         "dock_previews" => c.dock_previews,
@@ -267,6 +269,8 @@ pub fn flip(c: &mut Config, key: &str) {
         "clock_24h" => &mut c.clock_24h,
         "limit_emails" => &mut c.limit_emails,
         "dock_auto_hide" => &mut c.dock_auto_hide,
+        "dock_dodge" => &mut c.dock_dodge,
+        "dock_extras" => &mut c.dock_extras,
         "bar_auto_hide" => &mut c.bar_auto_hide,
         "dock_reserve" => &mut c.dock_reserve,
         "dock_previews" => &mut c.dock_previews,
@@ -308,28 +312,29 @@ pub fn at_start(c: &Config) -> [bool; 5] {
 
 pub fn seg_options(key: &str) -> &'static [&'static str] {
     match key {
-        "bar_style" => &["Islands", "Floating", "Hanging", "One bar", "Clear"],
-        "dock_style" => &["Islands", "One bar"],
-        "bar_edge" | "dock_edge" => &["Top", "Bottom", "Left", "Right"],
-        "dock_align" => &["Start", "Centre", "End"],
-        "corners" => &["Sharp", "Soft", "Round"],
-        "dock_windows" => &["All windows", "This screen's"],
-        "osd_pos" => &["Below the bar", "Above the dock"],
-        "note_pos" => &["Top middle", "Top right", "Bottom right"],
-        "dock_delay" | "bar_delay" => &["Instant", "0.2 s", "0.5 s", "1 s", "2 s"],
-        "dock_size" | "bar_size" => &["Small", "Medium", "Large"],
-        "dock_shelf" => &["When needed", "Always", "Off"],
-        "start_button" => &["Windows", "Search", "Hull", "Picture", "None"],
-        "tray" => &["Windows' choice", "All"],
+        "bar_style" => &["Îlots", "Flottante", "Suspendue", "Barre", "Transparente"],
+        "dock_style" => &["Îlots", "Barre"],
+        "bar_edge" | "dock_edge" => &["Haut", "Bas", "Gauche", "Droite"],
+        "dock_align" => &["Début", "Centre", "Fin"],
+        "corners" => &["Vifs", "Doux", "Ronds"],
+        "dock_windows" => &["Toutes", "Cet écran"],
+        "osd_pos" => &["Sous la barre", "Au-dessus du dock"],
+        "note_pos" => &["Haut centre", "Haut droite", "Bas droite"],
+        "dock_delay" | "bar_delay" => &["Instantané", "0,2 s", "0,5 s", "1 s", "2 s"],
+        "dock_push" | "bar_push" => &["Immédiat", "Léger", "Moyen", "Fort"],
+        "dock_size" | "bar_size" => &["Petit", "Moyen", "Grand"],
+        "dock_shelf" => &["Si besoin", "Toujours", "Non"],
+        "start_button" => &["Windows", "Loupe", "Hull", "Image", "Aucun"],
+        "tray" => &["Choix Windows", "Toutes"],
         "text_size" => &["90%", "100%", "110%", "120%"],
         "clipboard_items" => &["50", "100", "200", "500", "1000"],
         "picker_format" => &["Hex", "RGBA", "OKLCH", "HSL"],
-        "picker_left" => &["Copy", "Copy and show all", "Show all"],
-        "picker_right" => &["Show all", "Copy", "Cancel"],
-        "search_web" => &["Off", "Google", "DuckDuckGo", "Bing", "Brave"],
+        "picker_left" => &["Copier", "Copier + tout", "Tout afficher"],
+        "picker_right" => &["Tout afficher", "Copier", "Annuler"],
+        "search_web" => &["Désactivé", "Google", "DuckDuckGo", "Bing", "Brave"],
         "fahrenheit" => &["°C", "°F"],
-        "remind" => &["Never", "5 min", "10 min", "15 min", "30 min"],
-        "clipboard_days" => &["1 day", "1 week", "1 month", "1 year", "Always"],
+        "remind" => &["Jamais", "5 min", "10 min", "15 min", "30 min"],
+        "clipboard_days" => &["1 jour", "1 semaine", "1 mois", "1 an", "Toujours"],
         _ => &[],
     }
 }
@@ -357,6 +362,7 @@ const PICK_LEFT: [&str; 3] = ["copy", "both", "values"];
 const PICK_RIGHT: [&str; 3] = ["values", "copy", "cancel"];
 const DOCK_SIZE: [&str; 3] = ["small", "medium", "large"];
 const START: [&str; 5] = ["windows", "search", "hull", "image", "none"];
+const PUSH: [u32; 4] = [0, 60, 120, 240];
 
 pub fn seg_value(c: &Config, key: &str) -> usize {
     let of = |v: &str, all: &[&str], d: usize| all.iter().position(|a| *a == v).unwrap_or(d);
@@ -372,6 +378,8 @@ pub fn seg_value(c: &Config, key: &str) -> usize {
         "osd_pos" => (c.osd_pos == "bottom") as usize,
         "note_pos" => of(&c.note_pos, &NOTE_POS, 0),
         "dock_delay" => delay_value(c.dock_instant, c.dock_hide_delay),
+        "dock_push" => nearest(c.dock_push, &PUSH),
+        "bar_push" => nearest(c.bar_push, &PUSH),
         "bar_delay" => delay_value(c.bar_instant, c.bar_hide_delay),
         "dock_size" => of(&c.dock_size, &DOCK_SIZE, 1),
         "dock_shelf" => of(&c.dock_shelf, &SHELF, 0),
@@ -405,6 +413,8 @@ pub fn set_seg(c: &mut Config, key: &str, i: usize) {
         "osd_pos" => c.osd_pos = if i == 1 { "bottom" } else { "top" }.into(),
         "note_pos" => c.note_pos = NOTE_POS[i.min(2)].into(),
         "dock_delay" => set_delay(&mut c.dock_instant, &mut c.dock_hide_delay, i),
+        "dock_push" => c.dock_push = PUSH[i.min(3)],
+        "bar_push" => c.bar_push = PUSH[i.min(3)],
         "bar_delay" => set_delay(&mut c.bar_instant, &mut c.bar_hide_delay, i),
         "dock_size" => c.dock_size = DOCK_SIZE[i.min(2)].into(),
         "dock_shelf" => c.dock_shelf = SHELF[i.min(2)].into(),
@@ -521,6 +531,8 @@ pub fn reset(c: &mut Config, what: What) {
         "remind" => c.remind = d.remind,
         k if k == "three_click" || k == "four_click" || config::SWIPES.iter().any(|s| s.key == k) => *pick_mut(c, k) = pick_value(&d, k),
         "dock_delay" => (c.dock_instant, c.dock_hide_delay) = (d.dock_instant, d.dock_hide_delay),
+        "dock_push" => c.dock_push = d.dock_push,
+        "bar_push" => c.bar_push = d.bar_push,
         "bar_delay" => (c.bar_instant, c.bar_hide_delay) = (d.bar_instant, d.bar_hide_delay),
         "text_size" => c.text_size = d.text_size,
         "clipboard_items" => c.clipboard_items = d.clipboard_items,
@@ -577,53 +589,59 @@ fn calendar_name(p: &str) -> String {
 /// auto-hidden dock waits shows only with auto-hide).
 fn dock_rows(c: &Config, st: &State, pins: &[String]) -> Vec<Row> {
     let mut v = vec![
-        seg("dock_edge", "Where it sits", "The side of the screen the dock is on. The top bar moves across when it was there.", "edge position placement side"),
-        toggle("dock_auto_hide", "Hide until I touch the edge", "The dock slides away when the pointer leaves it. Push the pointer against its edge of the screen to bring it back.", "auto-hide autohide always show behaviour delay"),
+        seg("dock_edge", "Position", "Côté de l'écran où se trouve le dock.", "edge position placement side"),
+        toggle("dock_auto_hide", "Masquer automatiquement", "Le dock se replie hors du bord. Appuyez la souris contre le bord pour l'afficher.", "auto-hide autohide always show behaviour delay"),
+        toggle("dock_dodge", "Masquer sous les fenêtres", "Le dock se masque uniquement lorsqu'une fenêtre le touche ou est maximisée.", "dodge smart hide window maximized"),
     ];
     if c.dock_auto_hide {
-        v.push(seg("dock_delay", "Hide after", "How long the dock stays once the pointer has left it. Instant: it comes and goes at once, with no slide and no wait.", "instant instantly at once animation speed fast delay auto-hide show"));
+        v.push(seg("dock_delay", "Délai de masquage", "Temps avant que le dock ne se replie.", "instant instantly at once animation speed fast delay auto-hide show"));
+        v.push(seg("dock_push", "Pression au bord", "Force à exercer avec la souris sur le bord pour réafficher le dock (évite les ouvertures accidentelles).", "push pressure edge reveal mac gnome"));
     } else {
-        v.push(toggle("dock_reserve", "Keep windows off it", "Windows stop at the dock. Off: it floats over them.", "take up space reserve float maximised"));
+        if c.dock_dodge {
+            v.push(seg("dock_push", "Pression au bord", "Force à exercer avec la souris sur le bord pour réafficher le dock.", "push pressure edge reveal mac gnome"));
+        }
+        v.push(toggle("dock_reserve", "Réserver l'espace", "Les fenêtres s'arrêtent avant le dock. Désactivé : il flotte au-dessus.", "take up space reserve float maximised"));
     }
-    v.push(seg("dock_style", "Shape", "Islands: its parts float on their own. One bar: a single bar along the whole edge.", "style islands bar"));
-    v.push(seg("dock_align", "Apps sit at", "Where the apps are along the dock. Items can go to its far ends.", "align centre middle"));
-    v.push(toggle("dock_all_monitors", "On every screen", "A dock on each screen, not only the main one.", "monitor display multiple"));
+    v.push(seg("dock_style", "Forme", "Îlots flottants ou barre continue le long du bord.", "style islands bar"));
+    v.push(seg("dock_align", "Alignement des applis", "Position des icônes le long du dock.", "align centre middle"));
+    v.push(toggle("dock_extras", "Corbeille et Téléchargements", "Affiche un îlot à droite du dock avec le dossier Téléchargements et la Corbeille.", "trash recycle bin downloads right dock"));
+    v.push(toggle("dock_all_monitors", "Sur tous les écrans", "Affiche un dock sur chaque écran.", "monitor display multiple"));
     if c.dock_all_monitors {
-        v.push(seg("dock_windows", "Windows shown", "On each screen's dock: every window, or only those on that screen.", "monitor display"));
+        v.push(seg("dock_windows", "Fenêtres affichées", "Toutes les fenêtres ou uniquement celles de cet écran.", "monitor display"));
     }
-    v.push(Row::Head("Apps"));
-    v.push(toggle("dock_apps", "Show apps", "Pinned apps and open windows. Off: only the start button and the items.", "tiles taskbar"));
+    v.push(Row::Head("Applications"));
+    v.push(toggle("dock_apps", "Afficher les applications", "Applis épinglées et fenêtres ouvertes.", "tiles taskbar"));
     if c.dock_apps {
-        v.push(toggle("dock_hide_minimized", "Hide minimized windows", "The dock shows only windows that are not minimized. Alt+Tab, Task View and a click on a pinned app bring the others back.", "minimised minimize taskbar windows shown"));
+        v.push(toggle("dock_hide_minimized", "Masquer les fenêtres réduites", "Affiche uniquement les fenêtres visibles dans le dock.", "minimised minimize taskbar windows shown"));
     }
-    v.push(seg("dock_size", "Tile size", "How big the tiles are.", "icons small large"));
-    v.push(set(Kind::Slider, "dock_magnify", "Grow under the pointer", "Tiles grow as the pointer passes and push their neighbours aside. Off at the far left.", "magnification magnify zoom"));
-    v.push(toggle("dock_attention", "Light up apps that want me", "An app that flashes for your attention has its tile lit until you look at it.", "flash attention blink notification orange highlight"));
-    v.push(toggle("dock_previews", "Window previews", "Rest on an app's tile to see its window live beside the dock. Drag one to move its window, to another screen too.", "hover thumbnail peek"));
-    v.push(toggle("dock_preview_minimized", "Preview minimized windows", "Minimized windows show their last picture too, in the dock's previews and in Alt+Tab.", "minimised minimize thumbnail peek switcher alt+tab"));
-    v.push(Row::Head("Shelf"));
+    v.push(seg("dock_size", "Taille des icônes", "Taille des tuiles du dock.", "icons small large"));
+    v.push(set(Kind::Slider, "dock_magnify", "Grossissement au survol", "Effet loupe façon macOS au passage du curseur.", "magnification magnify zoom"));
+    v.push(toggle("dock_attention", "Mettre en évidence les alertes", "Illumine la tuile lorsqu'une appli demande votre attention.", "flash attention blink notification orange highlight"));
+    v.push(toggle("dock_previews", "Aperçus des fenêtres", "Affiche un aperçu en direct au survol d'une icône.", "hover thumbnail peek"));
+    v.push(toggle("dock_preview_minimized", "Aperçu des fenêtres réduites", "Conserve la dernière image des fenêtres réduites.", "minimised minimize thumbnail peek switcher alt+tab"));
+    v.push(Row::Head("Étagère"));
     // Placed as an item, it is always there.
     let placed = c.zone_of("shelf").is_some();
     if !placed {
-        v.push(seg("dock_shelf", "Hold dragged files", "A place beside the apps to drop files, pictures and folders on, and to drag them out of again, together or one by one. When needed: it shows while something is dragged to the dock and while it holds anything.", "shelf drop zone drag and drop stash tray temporary files images videos"));
+        v.push(seg("dock_shelf", "Zone de dépôt temporaire", "Permet de glisser des fichiers à côté des applis pour les récupérer plus tard.", "shelf drop zone drag and drop stash tray temporary files images videos"));
     }
-    v.push(set(Kind::Place, "shelf", "Move the shelf to", "Among the other items, on the top bar or at an end of the dock, where it always shows. Off: it stays beside the apps.", "shelf item add button place move"));
+    v.push(set(Kind::Place, "shelf", "Déplacer l'étagère vers", "Affiche l'étagère en permanence dans la barre ou le dock.", "shelf item add button place move"));
     if placed || c.dock_shelf != "off" {
-        v.push(toggle("dock_shelf_keep", "Keep what I drag out", "What you drag out of the shelf stays on it too, to drop in more places. Off: it leaves the shelf.", "shelf drop zone files copy stay"));
+        v.push(toggle("dock_shelf_keep", "Conserver après glisser-déposer", "Laisse les fichiers sur l'étagère quand vous les faites glisser ailleurs.", "shelf drop zone files copy stay"));
     }
-    v.push(Row::Head("Pinned apps"));
+    v.push(Row::Head("Applis épinglées"));
     if c.dock_pinned.is_empty() {
-        v.push(Row::Note("Nothing is pinned. Right-click an app on the dock and choose Pin to dock."));
+        v.push(Row::Note("Aucune appli épinglée. Faites un clic droit sur une appli du dock pour l'épingler."));
     }
     for (i, p) in c.dock_pinned.iter().enumerate() {
         let name = pins.get(i).cloned().unwrap_or_else(|| crate::ui::pins::fallback_name(p));
         v.push(set(Kind::Pin(i), "", &name, "", "pinned app unpin"));
     }
-    v.push(Row::Head("Start button"));
-    v.push(seg("start_button", "Start button", "What the first tile shows. It opens the search palette. Hull's logo and a picture fill the whole tile.", "logo windows picture image"));
+    v.push(Row::Head("Bouton Démarrer"));
+    v.push(seg("start_button", "Bouton Démarrer", "Icône de la première tuile (ouvre la recherche).", "logo windows picture image"));
     if c.start_button == "image" {
         let name = if c.start_image.is_empty() { "PNG, JPEG, ICO or BMP.".to_string() } else { util::file_name(&c.start_image).to_string() };
-        v.push(set(Kind::Button("Choose…"), "choose_image", "Its picture", name, "image logo start"));
+        v.push(set(Kind::Button("Choisir…"), "choose_image", "Image personnalisée", name, "image logo start"));
     }
     if c.zone_of("tray").is_some_and(|z| z > 2) {
         v.extend(tray_rows(st));
@@ -633,17 +651,18 @@ fn dock_rows(c: &Config, st: &State, pins: &[String]) -> Vec<Row> {
 
 fn bar_rows(c: &Config, st: &State) -> Vec<Row> {
     let mut v = vec![
-        seg("bar_edge", "Where it sits", "The side of the screen the top bar is on. The dock moves across when it was there. The island needs the top.", "edge position placement side"),
-        toggle("bar_auto_hide", "Hide until I touch the edge", "The bar slides away when the pointer leaves it. Push the pointer against its edge of the screen to bring it back.", "auto-hide autohide always show behaviour delay"),
+        seg("bar_edge", "Position", "Côté de l'écran où se trouve la barre. L'îlot nécessite le haut.", "edge position placement side"),
+        toggle("bar_auto_hide", "Masquer automatiquement", "La barre se replie hors du bord. Appuyez la souris contre le bord pour l'afficher.", "auto-hide autohide always show behaviour delay"),
     ];
     if c.bar_auto_hide {
-        v.push(seg("bar_delay", "Hide after", "How long the bar stays once the pointer has left it. Instant: it comes and goes at once, with no slide and no wait.", "instant instantly at once animation speed fast delay auto-hide show"));
+        v.push(seg("bar_delay", "Délai de masquage", "Temps avant que la barre ne se replie.", "instant instantly at once animation speed fast delay auto-hide show"));
+        v.push(seg("bar_push", "Pression au bord", "Force à exercer avec la souris sur le bord pour réafficher la barre.", "push pressure edge reveal mac gnome"));
     } else {
-        v.push(toggle("bar_reserve", "Keep windows off it", "Windows stop at the bar. Off: it floats over them.", "take up space reserve float maximised"));
+        v.push(toggle("bar_reserve", "Réserver l'espace", "Les fenêtres s'arrêtent sous la barre. Désactivé : elle flotte au-dessus.", "take up space reserve float maximised"));
     }
-    v.push(seg("bar_style", "Shape", "Islands: each part floats on its own. Floating: one bar with a gap around it. Hanging: each part grows out of the screen's edge. One bar: from edge to edge. Clear: no background. How round it is follows Corners, on the Look page.", "style islands bar floating hanging notch clear transparent look"));
-    v.push(seg("bar_size", "Size", "How high the bar is, and how large everything on it.", "height thick small large text icons"));
-    v.push(toggle("bar_all_monitors", "On every screen", "A bar on each screen. The island and the pop-ups stay on the main one.", "monitor display multiple"));
+    v.push(seg("bar_style", "Forme", "Style visuel de la barre supérieure.", "style islands bar floating hanging notch clear transparent look"));
+    v.push(seg("bar_size", "Taille", "Hauteur et échelle de la barre supérieure.", "height thick small large text icons"));
+    v.push(toggle("bar_all_monitors", "Sur tous les écrans", "Affiche la barre sur chaque écran.", "monitor display multiple"));
     if c.zone_of("tray").is_some_and(|z| z <= 2) {
         v.extend(tray_rows(st));
     }
@@ -651,7 +670,7 @@ fn bar_rows(c: &Config, st: &State) -> Vec<Row> {
 }
 
 fn tray_rows(st: &State) -> Vec<Row> {
-    let mut v = vec![Row::Head("Tray icons"), seg("tray", "Icons shown", "Which tray icons are out; the rest are behind the arrow.", "tray notification area hidden overflow")];
+    let mut v = vec![Row::Head("Icônes système"), seg("tray", "Icônes affichées", "Choisit quelles icônes restent visibles dans la barre.", "tray notification area hidden overflow")];
     for (i, p) in st.tray_programs.iter().enumerate() {
         v.push(set(Kind::Tray(i), "", &pretty_program(p), "", "tray icon program"));
     }
@@ -664,13 +683,13 @@ pub fn rows(page: usize, dock: bool, c: &Config, st: &State, pins: &[String]) ->
         P_LAYOUT => {
             let mut v = Vec::new();
             if config::empty() == (true, true) {
-                v.push(Row::Warn("The dock and the top bar are both empty, so both are hidden.", "Show apps", "show_apps"));
+                v.push(Row::Warn("Le dock et la barre sont vides, donc masqués.", "Afficher les applis", "show_apps"));
             }
             v.push(Row::Screen);
             if let Some(id) = st.selected.filter(|i| c.zone_of(i).is_some()) {
-                v.push(set(Kind::Place, id, item_label(id), "Drag it in the picture to change its order.", ""));
+                v.push(set(Kind::Place, id, item_label(id), "Faites glisser dans l'aperçu pour changer l'ordre.", ""));
                 if config::sizes_of(id).len() > 1 {
-                    v.push(set(Kind::Size, id, if id == "clock" { "How it shows" } else { "Its size" }, "", ""));
+                    v.push(set(Kind::Size, id, if id == "clock" { "Format d'affichage" } else { "Taille" }, "", ""));
                 }
             }
             v.push(Row::Adder);
@@ -681,122 +700,122 @@ pub fn rows(page: usize, dock: bool, c: &Config, st: &State, pins: &[String]) ->
         P_LOOK => {
             let mut v = vec![
             Row::Looks,
-            Row::Head("Colours"),
-            set(Kind::Colour, "accent", "Accent", "Used only for what is on, selected or where you are.", "colour color highlight hex"),
-            set(Kind::Colour, "background", "Background", "Panels and bars. Greys and borders are mixed from it and the text.", "colour color dark light backdrop hex"),
-            set(Kind::Colour, "foreground", "Text and icons", "Every label and icon in Hull.", "colour color foreground hex"),
-            set(Kind::Colour, "icon_color", "Hull's logo", "The logo in the dock, Alt+Tab and the search palette. The program file keeps the colour it came with.", "colour color icon app start hex"),
-            toggle("wallpaper_colours", "Colours from my wallpaper", "The accent, the background and the text are taken from the picture on your desktop, and change with it.", "colour color dynamic adaptive desktop background picture"),
-            set(Kind::Slider, "glass", "Glass", "How see-through panels and bars are: what is behind them shows, frosted when Windows can blur it. Off at the far left.", "transparent transparency blur acrylic mica see-through opacity"),
-            Row::Head("Text"),
-            set(Kind::Font, "font", "Font", font_info(&st.fonts, &c.font, crate::ui::draw::own_font(false)), "typeface family"),
-            set(Kind::Font, "mono_font", "Font for numbers and keys", font_info(&st.fonts, &c.mono_font, crate::ui::draw::own_font(true)), "typeface monospace"),
-            seg("text_size", "Text size", "Every label in Hull.", "bigger smaller scale zoom"),
-            toggle("clock_24h", "24-hour clock", "14:30 rather than 2:30 PM.", "time am pm"),
-            Row::Head("Shape and motion"),
-            seg("corners", "Corners", "The shape of everything Hull draws. Sharp: squares. Soft: rounded rectangles. Round: pills and circles.", "radius round square sharp"),
-            toggle("reduce_motion", "Reduce motion", "Nothing slides or grows; things fade. Also on when Windows' animation effects are off.", "animation animations"),
+            Row::Head("Couleurs"),
+            set(Kind::Colour, "accent", "Accentuation", "Utilisée pour les éléments actifs ou sélectionnés.", "colour color highlight hex"),
+            set(Kind::Colour, "background", "Arrière-plan", "Couleur des panneaux et barres.", "colour color dark light backdrop hex"),
+            set(Kind::Colour, "foreground", "Texte et icônes", "Couleur principale du texte et des icônes.", "colour color foreground hex"),
+            set(Kind::Colour, "icon_color", "Logo Hull", "Couleur du logo dans le dock et la recherche.", "colour color icon app start hex"),
+            toggle("wallpaper_colours", "Couleurs du fond d'écran", "Adapte automatiquement les couleurs au fond d'écran.", "colour color dynamic adaptive desktop background picture"),
+            set(Kind::Slider, "glass", "Transparence", "Effet verre dépoli des panneaux et barres.", "transparent transparency blur acrylic mica see-through opacity"),
+            Row::Head("Texte"),
+            set(Kind::Font, "font", "Police", font_info(&st.fonts, &c.font, crate::ui::draw::own_font(false)), "typeface family"),
+            set(Kind::Font, "mono_font", "Police monospace", font_info(&st.fonts, &c.mono_font, crate::ui::draw::own_font(true)), "typeface monospace"),
+            seg("text_size", "Taille du texte", "Échelle globale du texte.", "bigger smaller scale zoom"),
+            toggle("clock_24h", "Format 24 heures", "14:30 au lieu de 2:30 PM.", "time am pm"),
+            Row::Head("Formes et animations"),
+            seg("corners", "Coins", "Arrondi des panneaux, tuiles et boutons.", "radius round square sharp"),
+            toggle("reduce_motion", "Réduire les animations", "Remplace les glissements par des fondus doux.", "animation animations"),
             ];
             // Glass without Windows' blur: what is missing, right under it.
             if c.glass > 0 && !crate::sys::status::transparency() {
                 if let Some(i) = v.iter().position(|r| matches!(r, Row::Set(s) if s.key == "glass")) {
-                    v.insert(i + 1, set(Kind::Button("Open Windows settings"), "transparency", "To blur what is behind too", "Turn on \u{201c}Transparency effects\u{201d} there. Windows makes the blur, and only while that is on and it is not saving energy. Until then panels are see-through without it.", "glass blur frosted acrylic"));
+                    v.insert(i + 1, set(Kind::Button("Paramètres Windows"), "transparency", "Activer le flou d'arrière-plan", "Activez « Effets de transparence » dans Windows pour obtenir le flou.", "glass blur frosted acrylic"));
                 }
             }
             v
         }
         P_CONTROL => vec![
-            Row::Note("This is your control centre. Click a control to change its size or hide it, and drag it to move it."),
+            Row::Note("Cliquez un contrôle pour changer sa taille ou le masquer, et glissez pour déplacer."),
             Row::Controls,
-            set(Kind::Button("Open"), "edit_controls", "Arrange it in place", "Opens the control centre itself to do the same there. Drag a control out onto the bar or the dock to keep it there too.", "controls edit resize move quick settings"),
-            set(Kind::Place, "status", "Its button", "Where the button that opens the control centre is.", "control centre quick settings"),
+            set(Kind::Button("Ouvrir"), "edit_controls", "Organiser en direct", "Ouvre le centre de contrôle en mode édition.", "controls edit resize move quick settings"),
+            set(Kind::Place, "status", "Bouton", "Position du bouton du centre de contrôle.", "control centre quick settings"),
         ],
         P_ISLAND => {
-            let mut v = vec![Row::Note("The island is for what goes on right now: a running timer, a code to copy, what uses your microphone. Each shows while it lasts and leaves when it is over. The island has the date and time too, unless a Clock is on the dock or the bar: then there is just that one.")];
-            v.push(set(Kind::Place, "island", "The island", "A pill of its own on the top bar, or an item on the dock. Off: none of this shows. At a side of the screen only pictures fit.", "island dynamic clock date time pill"));
-            v.push(Row::Head("What it shows"));
+            let mut v = vec![Row::Note("L'îlot affiche les activités en cours (minuteur, code, micro/caméra) ainsi que la date et l'heure.")];
+            v.push(set(Kind::Place, "island", "Emplacement", "Pilule sur la barre supérieure ou élément du dock.", "island dynamic clock date time pill"));
+            v.push(Row::Head("Contenu affiché"));
             v.extend(config::ISLAND_SHOWS.iter().zip(ISLAND).map(|(s, key)| toggle(key, s.1, s.2, "island dynamic live activity")));
             v
         }
         P_NOTES => vec![
-            toggle("dnd", "Do not disturb", "Notifications arrive quietly: no banner and no card. They still wait in the panel, and their app has a dot on the dock.", "quiet silence focus mute"),
-            seg("note_pos", "Notifications appear", "Always clear of the bar and the island, so the time and what is on the bar stay in view.", "position corner banner toast"),
-            seg("osd_pos", "Volume and brightness appear", "The small pop-up that also says what Hull has just done.", "osd position pill popup pop-up"),
+            toggle("dnd", "Ne pas déranger", "Masque les bannières. Les notifications restent dans le panneau.", "quiet silence focus mute"),
+            seg("note_pos", "Position des notifications", "Toujours placées hors de la barre et de l'îlot.", "position corner banner toast"),
+            seg("osd_pos", "Indicateur volume et luminosité", "Position des petits bandeaux d'information.", "osd position pill popup pop-up"),
         ],
         P_DAY => {
             let mut v = vec![
-                Row::Head("Weather"),
-                set(Kind::Text("A town"), "weather_place", "Place", "Type a town and press Enter. While its weather shows somewhere, Hull asks open-meteo.com for it every half hour: it is told the place, and nothing about you. Empty: nobody is asked.", "weather town city location forecast temperature"),
-                seg("fahrenheit", "Degrees", "", "weather celsius fahrenheit temperature units"),
-                set(Kind::Place, "weather", "Show it on", "It can be in the control centre too: Control centre › Arrange.", "weather item add button place"),
-                Row::Head("Calendar"),
-                seg("remind", "Remind me before", "A notification this long before an appointment begins.", "calendar event appointment notification alert"),
-                set(Kind::Place, "event", "Show the next event on", "What is next this week. The island shows today's and tomorrow's by itself.", "calendar event appointment item add button place"),
-                set(Kind::Text(".ics address or file"), "calendar_add", "Add a calendar", "The secret address in iCal format that Google Calendar, Outlook or iCloud gives you, or a file. Hull only reads it, every half hour.", "calendar google outlook icloud ical ics subscribe"),
+                Row::Head("Météo"),
+                set(Kind::Text("Une ville"), "weather_place", "Ville", "Saisissez une ville puis Entrée (données via open-meteo.com).", "weather town city location forecast temperature"),
+                seg("fahrenheit", "Unités", "", "weather celsius fahrenheit temperature units"),
+                set(Kind::Place, "weather", "Afficher sur", "Disponible aussi dans le centre de contrôle.", "weather item add button place"),
+                Row::Head("Calendrier"),
+                seg("remind", "Rappel avant", "Délai de notification avant un événement.", "calendar event appointment notification alert"),
+                set(Kind::Place, "event", "Prochain événement sur", "Affiche le prochain rendez-vous de la semaine.", "calendar event appointment item add button place"),
+                set(Kind::Text("Lien .ics ou fichier"), "calendar_add", "Ajouter un calendrier", "Adresse secrète iCal (Google, Outlook, iCloud) ou fichier .ics local.", "calendar google outlook icloud ical ics subscribe"),
             ];
             for (i, p) in c.calendars.iter().enumerate() {
                 v.push(set(Kind::Calendar(i), "", &calendar_name(p), "", "calendar ics remove"));
             }
-            v.push(Row::Head("Timer and to-do list"));
-            v.push(Row::Note("Type “timer 10 min” or “+ call Ana tomorrow 15:00” in the search to start one or add something."));
-            v.push(set(Kind::Place, "timer", "Show the timer on", "The island shows one that runs by itself.", "timer countdown alarm item add button place"));
-            v.push(set(Kind::Place, "todo", "Show the to-do list on", "How much is left to do; a click opens the list.", "to-do todo tasks reminders item add button place"));
+            v.push(Row::Head("Minuteur et tâches"));
+            v.push(Row::Note("Tapez « timer 10 min » ou « + appeler Ana demain 15:00 » dans la recherche."));
+            v.push(set(Kind::Place, "timer", "Minuteur sur", "L'îlot affiche automatiquement le minuteur actif.", "timer countdown alarm item add button place"));
+            v.push(set(Kind::Place, "todo", "Tâches sur", "Affiche le nombre de tâches restantes.", "to-do todo tasks reminders item add button place"));
             v
         }
         P_LIMITS => {
-            let mut v = vec![Row::Head("Your accounts")];
+            let mut v = vec![Row::Head("Vos comptes")];
             v.extend((0..st.accounts.len()).map(Row::Account));
             let (waiting, others): (Vec<usize>, Vec<usize>) = (0..st.places.len()).filter(|i| st.places[*i].link != Link::Ours || waits(&st.places[*i], &st.accounts)).partition(|i| st.places[*i].link == Link::Ours);
             v.extend(waiting.into_iter().map(Row::Found));
             if v.len() == 1 {
-                v.push(Row::Note("None yet. Add one below, and how much of its plan is used shows here, on the bar and in the control centre."));
+                v.push(Row::Note("Aucun compte ajouté."));
             }
-            v.push(toggle("limit_emails", "Show whole email addresses", "Off: only how they begin, enough to tell your accounts apart. The eye in the AI limits panel is the same switch.", "ai limits email address privacy hide mask account"));
-            v.push(Row::Head("Add an account"));
+            v.push(toggle("limit_emails", "Afficher les adresses complètes", "Masque une partie des adresses e-mail lorsqu'il est désactivé.", "ai limits email address privacy hide mask account"));
+            v.push(Row::Head("Ajouter un compte"));
             v.extend(others.into_iter().map(Row::Found));
             v.extend((0..c.limits_off.len()).filter(|i| c.limits_off[*i] != limits::CODEX).map(Row::Gone));
-            v.push(set(Kind::Button("Choose folder"), "limit_folder", "One in another folder", "Claude Code and Codex keep a second account apart in a folder of its own (CLAUDE_CONFIG_DIR, CODEX_HOME). Those beside the first one are found by themselves; choose any other here. If you change accounts by signing in again, nothing is needed: Hull keeps each one's limits.", "ai limits claude codex second account folder add"));
-            v.push(set(Kind::Button("Make a file"), "limit_own", "Anything else", "Hull shows whatever is in the files of its limits folder. This makes one with an example in it, for you or a script to fill in.", "ai limits custom budget tokens json file add"));
-            v.push(Row::Head("Where they show"));
-            v.push(set(Kind::Place, "limits", "Show them on", "They can be in the control centre too: Control centre in this window.", "ai limits item add button place"));
+            v.push(set(Kind::Button("Choisir dossier"), "limit_folder", "Depuis un autre dossier", "Claude Code and Codex keep a second account apart in a folder of its own (CLAUDE_CONFIG_DIR, CODEX_HOME). Those beside the first one are found by themselves; choose any other here. If you change accounts by signing in again, nothing is needed: Hull keeps each one's limits.", "ai limits claude codex second account folder add"));
+            v.push(set(Kind::Button("Créer fichier"), "limit_own", "Fichier personnalisé", "Hull shows whatever is in the files of its limits folder. This makes one with an example in it, for you or a script to fill in.", "ai limits custom budget tokens json file add"));
+            v.push(Row::Head("Affichage"));
+            v.push(set(Kind::Place, "limits", "Afficher sur", "They can be in the control centre too: Control centre in this window.", "ai limits item add button place"));
             v
         }
         P_TOOLS => {
             let mut v = vec![
-                Row::Head("Search"),
-                toggle("search_everywhere", "Files on every disk", "Beside your own folders, everything Windows keeps an index of. More places are added in Windows' own settings, under Searching Windows.", "search find files drives index"),
-                seg("search_web", "Search the web with", "The last row of a search opens your browser with it. Nothing is sent before you choose it.", "search engine google duckduckgo bing brave internet"),
-                Row::Head("Clipboard"),
-                toggle("clipboard_history", "Clipboard history", "Win+V lists the texts and pictures you copied. They are saved on this PC, encrypted for your Windows account, so they are still there after a restart. What password managers mark private is skipped. Off: nothing new is kept.", "copy paste save"),
+                Row::Head("Recherche"),
+                toggle("search_everywhere", "Fichiers sur tous les disques", "Inclut tous les dossiers indexés par Windows.", "search find files drives index"),
+                seg("search_web", "Moteur de recherche web", "Ouvre votre navigateur avec la requête sélectionnée.", "search engine google duckduckgo bing brave internet"),
+                Row::Head("Presse-papiers"),
+                toggle("clipboard_history", "Historique du presse-papiers", "Conserve vos textes et images copiés localement (chiffrés).", "copy paste save"),
             ];
             if c.clipboard_history {
-                v.push(seg("clipboard_items", "Keep at most", "How many copies are kept; the oldest go first. Pinned ones stay and do not count.", "clipboard history entries limit number copies"));
-                v.push(seg("clipboard_days", "Keep for", "Copies you have not used for this long are deleted. Pinned ones stay.", "clipboard history time days limit delete expire"));
+                v.push(seg("clipboard_items", "Nombre maximal", "Les éléments épinglés ne sont pas comptés.", "clipboard history entries limit number copies"));
+                v.push(seg("clipboard_days", "Durée de conservation", "Les éléments épinglés sont toujours conservés.", "clipboard history time days limit delete expire"));
             }
             let (kept, pinned) = st.copies;
             if kept > 0 {
-                let label = if st.ask_delete { "Really delete?" } else { "Delete all" };
-                let info = format!("{kept} on this PC, {pinned} of them pinned. This deletes every one, pinned ones too, and cannot be undone.");
-                v.push(set(Kind::Button(label), "delete_copies", "Saved copies", info, "clipboard history clear delete remove forget"));
+                let label = if st.ask_delete { "Confirmer ?" } else { "Tout effacer" };
+                let info = format!("{kept} élément(s) enregistré(s), dont {pinned} épinglé(s). Suppression définitive.");
+                v.push(set(Kind::Button(label), "delete_copies", "Copies enregistrées", info, "clipboard history clear delete remove forget"));
             }
-            v.push(Row::Head("Colour picker"));
-            v.push(seg("picker_format", "Preferred format", "How a colour is written beside the pointer while you pick, and how a click copies it. Win+Shift+C starts picking.", "color picker dropper eyedropper hex rgb rgba oklch hsl copy"));
-            v.push(seg("picker_left", "Left click", "On the colour you want. Copy: it is on the clipboard in the preferred format, and nothing opens. Show all: a small window with every format. Enter and Space do the same. With Shift held, the colour is kept and you go on picking; the next click is for all of them.", "color picker dropper click copy window format"));
-            v.push(seg("picker_right", "Right click", "On the colour you want. Show all: a small window with every format, to copy any of them. Esc always cancels.", "color picker dropper click window format"));
+            v.push(Row::Head("Pipette couleur"));
+            v.push(seg("picker_format", "Format préféré", "Format copié au clic (Win+Shift+C).", "color picker dropper eyedropper hex rgb rgba oklch hsl copy"));
+            v.push(seg("picker_left", "Clic gauche", "Action lors de la sélection d'une couleur.", "color picker dropper click copy window format"));
+            v.push(seg("picker_right", "Clic droit", "Action secondaire (Échap annule toujours).", "color picker dropper click window format"));
             v
         }
         P_KEYS => {
             let mut v = vec![
-                Row::Head("Trackpad"),
-                set(Kind::Pick, "three_click", "Three-finger tap", "A press or a tap. Windows' own actions for these fingers are set aside while Hull runs.", "trackpad touchpad gesture tap click"),
-                set(Kind::Pick, "four_click", "Four-finger tap", "A press or a tap.", "trackpad touchpad gesture tap click"),
+                Row::Head("Pavé tactile"),
+                set(Kind::Pick, "three_click", "Tap à 3 doigts", "Appui ou tap léger à trois doigts.", "trackpad touchpad gesture tap click"),
+                set(Kind::Pick, "four_click", "Tap à 4 doigts", "Appui ou tap léger à quatre doigts.", "trackpad touchpad gesture tap click"),
             ];
             v.extend(config::SWIPES.iter().map(|s| {
                 let info = match s.key {
-                    "three_left" => "A swipe. Switching windows goes on as the fingers do; lifting them picks the window.",
-                    "three_down" => "A swipe. After one up that opened Task View, it closes that first.",
-                    "four_left" => "A swipe. With Nothing for all four ways, swipes of four fingers are Windows' again.",
-                    _ => "A swipe.",
+                    "three_left" => "Balayage à 3 doigts.",
+                    "three_down" => "Balayage vers le bas à 3 doigts.",
+                    "four_left" => "Balayage à 4 doigts.",
+                    _ => "Balayage.",
                 };
                 set(Kind::Pick, s.key, s.label, info, "trackpad touchpad gesture swipe slide")
             }));
@@ -807,9 +826,9 @@ pub fn rows(page: usize, dock: bool, c: &Config, st: &State, pins: &[String]) ->
                     v.push(Row::Head(group));
                     if i == 0 {
                         if c.takeover && !c.take_win_keys {
-                            v.push(Row::Warn("The Windows key is left to Windows, so shortcuts with Win do nothing.", "Give it to Hull", "win_keys_on"));
+                            v.push(Row::Warn("La touche Windows est gérée par Windows : les raccourcis Win sont désactivés.", "Activer pour Hull", "win_keys_on"));
                         }
-                        v.push(Row::Note("Click a shortcut and press the new keys. Esc leaves it as it was, Backspace removes it."));
+                        v.push(Row::Note("Cliquez un raccourci puis appuyez sur les nouvelles touches. Échap annule, Retour arrière supprime."));
                     }
                 }
                 v.push(Row::Key(i));
@@ -819,36 +838,36 @@ pub fn rows(page: usize, dock: bool, c: &Config, st: &State, pins: &[String]) ->
         P_SYSTEM => {
             let mut v = vec![toggle(
                 "takeover",
-                "Use Hull as the shell",
-                "Hull replaces the taskbar, tray, Start and what is listed below. Explorer keeps running hidden: Store apps need it on Windows Home.",
+                "Utiliser Hull comme interface",
+                "Remplace la barre des tâches, la zone de notification et les fonctions ci-dessous.",
                 "take over takeover explorer taskbar replace",
             )];
             if c.takeover {
-                v.push(Row::Head("What Hull replaces"));
-                v.push(toggle("take_alt_tab", "Alt+Tab", "Hull's window switcher, with live previews, and Alt+` for the windows of one app.", "switcher windows"));
-                v.push(toggle("take_win_keys", "Windows key shortcuts", "Win alone opens search, and the shortcuts with Win are Hull's.", "keyboard start"));
-                v.push(toggle("take_banners", "Notification banners", "Windows' banners are kept off the screen; Hull shows them.", "toast"));
-                v.push(toggle("take_osd", "Volume and brightness pop-ups", "Hull's small pop-up instead of Windows', for the keys too.", "osd"));
+                v.push(Row::Head("Éléments remplacés"));
+                v.push(toggle("take_alt_tab", "Alt+Tab", "Sélecteur de fenêtres Hull avec aperçus en direct.", "switcher windows"));
+                v.push(toggle("take_win_keys", "Raccourcis touche Windows", "Gère Win et les raccourcis assignés à Hull.", "keyboard start"));
+                v.push(toggle("take_banners", "Bannières de notification", "Affiche les notifications avec le style de Hull.", "toast"));
+                v.push(toggle("take_osd", "Bandeaux volume et luminosité", "Remplace les indicateurs Windows par ceux de Hull.", "osd"));
             }
-            v.push(Row::Head("Hull itself"));
-            v.push(toggle("sign_in", "Start when I sign in", "Adds Hull to your startup programs.", "startup boot login autostart"));
-            v.push(toggle("cli_path", "The hull command in terminals", "Adds Hull's folder to your PATH, so a new terminal (or an agent) can run hull. Start with: hull help.", "command line cli path"));
-            v.push(set(Kind::Button("Restart"), "restart", "Restart Hull", "Starts Hull again with these settings.", "relaunch"));
-            v.push(set(Kind::Button("Quit"), "quit", "Quit Hull", "Windows' taskbar, Start and the rest come back. Start Hull again from the Start menu.", "exit stop close leave"));
+            v.push(Row::Head("Application Hull"));
+            v.push(toggle("sign_in", "Lancer au démarrage", "Démarre Hull automatiquement à l'ouverture de session.", "startup boot login autostart"));
+            v.push(toggle("cli_path", "Commande hull dans le terminal", "Ajoute Hull au PATH Windows.", "command line cli path"));
+            v.push(set(Kind::Button("Redémarrer"), "restart", "Redémarrer Hull", "Relance Hull avec ces réglages.", "relaunch"));
+            v.push(set(Kind::Button("Quitter"), "quit", "Quitter Hull", "Restaure la barre des tâches Windows.", "exit stop close leave"));
             v
         }
         _ => {
-            let mut v = vec![Row::Head("Updates")];
+            let mut v = vec![Row::Head("Mises à jour")];
             if crate::sys::update::installed() {
-                v.push(toggle("auto_update", "Update automatically", "Once a day Hull asks GitHub for a newer version, and puts it in while you are away from the PC. Off: Hull goes online only when you press the button below.", "automatic updates upgrade new version download"));
+                v.push(toggle("auto_update", "Mises à jour automatiques", "Désactivez pour garder votre version personnalisée.", "automatic updates upgrade new version download"));
                 let (title, info, label) = crate::ui::update::row();
                 v.push(set(Kind::Button(label), "update", &title, info, "check for updates upgrade new version download"));
             } else {
-                v.push(Row::Note("Hull updates itself only where its installer put it. This copy was not installed."));
+                v.push(Row::Note("Les mises à jour automatiques fonctionnent uniquement depuis la version installée."));
             }
-            v.push(Row::Head("Settings file"));
-            v.push(set(Kind::Button("Open"), "open_config", "hull.toml", "Every setting here lives in this one plain file. Edit it by hand or ask an agent to; Hull applies a saved change at once.", "toml settings file config"));
-            v.push(set(Kind::Button("Show"), "open_folder", "Its folder", "Where Hull keeps its files.", "settings folder files"));
+            v.push(Row::Head("Fichier de configuration"));
+            v.push(set(Kind::Button("Ouvrir"), "open_config", "hull.toml", "Tous les réglages sont stockés dans ce fichier texte.", "toml settings file config"));
+            v.push(set(Kind::Button("Afficher"), "open_folder", "Dossier des fichiers", "Emplacement des fichiers de configuration Hull.", "settings folder files"));
             v
         }
     }
@@ -921,9 +940,9 @@ pub fn pretty_program(p: &str) -> String {
 mod tests {
     use super::*;
 
-    const SETTINGS: [&str; 77] = [
+    const SETTINGS: [&str; 81] = [
         "limit_emails", "dock_attention", "wallpaper_colours", "glass", "search_everywhere", "search_web", "fahrenheit", "remind", "island_timer", "island_event", "island_in-use", "island_media", "island_codes", "island_shots", "island_agents",
-        "accent", "background", "foreground", "icon_color", "font", "mono_font", "text_size", "clock_24h", "corners", "reduce_motion", "dock_edge", "dock_auto_hide", "dock_delay", "dock_reserve", "dock_style", "dock_align",
+        "accent", "background", "foreground", "icon_color", "font", "mono_font", "text_size", "clock_24h", "corners", "reduce_motion", "dock_edge", "dock_auto_hide", "dock_dodge", "dock_extras", "dock_push", "bar_push", "dock_delay", "dock_reserve", "dock_style", "dock_align",
         "dock_all_monitors", "dock_windows", "dock_apps", "dock_hide_minimized", "dock_shelf", "dock_shelf_keep", "dock_size", "dock_magnify", "dock_previews", "dock_preview_minimized", "start_button", "tray", "bar_edge", "bar_auto_hide", "bar_delay", "bar_reserve", "bar_style", "bar_size", "bar_all_monitors", "dnd", "note_pos",
         "osd_pos", "three_click", "four_click", "three_left", "three_right", "three_up", "three_down", "four_left", "four_right", "four_up", "four_down", "takeover", "take_alt_tab", "take_win_keys", "take_banners", "take_osd", "clipboard_history", "clipboard_items", "clipboard_days", "picker_format", "picker_left", "picker_right", "auto_update", "sign_in", "cli_path",
     ];

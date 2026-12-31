@@ -159,32 +159,32 @@ impl Detail {
         match self {
             Detail::Wifi => "Wi-Fi",
             Detail::Bluetooth => "Bluetooth",
-            Detail::Sound => "Sound",
-            Detail::Project => "Project",
-            Detail::Keyboard => "Keyboard layout",
+            Detail::Sound => "Son",
+            Detail::Project => "Projeter",
+            Detail::Keyboard => "Disposition clavier",
             Detail::Screens => "Luminosité",
-            Detail::Load => "This PC",
-            Detail::Weather => "Weather",
-            Detail::Timer => "Timer",
-            Detail::Todo => "To-do list",
-            Detail::Limits => "AI plan limits",
+            Detail::Load => "Ce PC",
+            Detail::Weather => "Météo",
+            Detail::Timer => "Minuteur",
+            Detail::Todo => "Liste de tâches",
+            Detail::Limits => "Limites IA",
         }
     }
     /// The way to Windows' own page.
     pub fn more(self) -> &'static str {
         match self {
-            Detail::Wifi => "Wi-Fi settings",
-            Detail::Bluetooth => "Bluetooth settings",
-            Detail::Sound => "Sound settings",
-            Detail::Project => "Display settings",
-            Detail::Keyboard => "Language settings",
-            Detail::Screens => "Display settings",
-            Detail::Load => "Task Manager",
+            Detail::Wifi => "Paramètres Wi-Fi",
+            Detail::Bluetooth => "Paramètres Bluetooth",
+            Detail::Sound => "Paramètres son",
+            Detail::Project => "Paramètres d'affichage",
+            Detail::Keyboard => "Paramètres de langue",
+            Detail::Screens => "Paramètres d'affichage",
+            Detail::Load => "Gestionnaire des tâches",
             // Who the weather is from has to be said with it.
-            Detail::Weather => "Weather data by Open-Meteo.com",
-            Detail::Timer => "Clock app",
-            Detail::Todo => "Calendar",
-            Detail::Limits => "Add or remove accounts",
+            Detail::Weather => "Données météo par Open-Meteo.com",
+            Detail::Timer => "Application Horloge",
+            Detail::Todo => "Calendrier",
+            Detail::Limits => "Ajouter ou retirer des comptes",
         }
     }
     fn id(self) -> &'static str {
@@ -446,7 +446,7 @@ pub fn mic_told(muted: Option<bool>, pressed: bool) {
 }
 
 fn mic_hint(muted: bool) {
-    super::island::hint(if muted { icon::MIC_OFF } else { icon::MIC }, if muted { "Microphone muted" } else { "Microphone on" });
+    super::island::hint(if muted { icon::MIC_OFF } else { icon::MIC }, if muted { "Micro coupé" } else { "Micro activé" });
 }
 
 /// The panel and everything that may show a control.
@@ -1186,7 +1186,7 @@ pub fn act(which: Act) {
                     set_radio(RadioKind::Bluetooth, true);
                 }
             }
-            super::island::hint(icon::PLANE, if on { "Airplane mode on" } else { "Airplane mode off" });
+            super::island::hint(icon::PLANE, if on { "Mode avion activé" } else { "Mode avion désactivé" });
         }
         Act::Toggle("dnd") => {
             let on = !super::config::get().dnd;
@@ -1197,7 +1197,7 @@ pub fn act(which: Act) {
                 gdi::invalidate(x.quick.hwnd);
             });
             super::settings::refresh();
-            super::island::hint(if on { icon::DND_F } else { icon::DND }, if on { "Do not disturb on" } else { "Do not disturb off" });
+            super::island::hint(if on { icon::DND_F } else { icon::DND }, if on { "Ne pas déranger activé" } else { "Ne pas déranger désactivé" });
         }
         Act::Toggle("dark") => {
             let dark = with_app(|x| {
@@ -1210,7 +1210,7 @@ pub fn act(which: Act) {
                 sys::status::set_dark_mode(dark);
                 refresh_async();
             });
-            super::island::hint(icon::CONTRAST, if dark { "Dark mode on" } else { "Dark mode off" });
+            super::island::hint(icon::CONTRAST, if dark { "Mode sombre activé" } else { "Mode sombre désactivé" });
         }
         Act::Toggle("nightlight") => {
             close(false);
@@ -1225,7 +1225,7 @@ pub fn act(which: Act) {
             .unwrap_or(false);
             sys::power::keep_awake(on);
             super::config::update(|c| c.keep_awake = on);
-            super::island::hint(icon::CUP, if on { "Keeping awake" } else { "Sleep as usual" });
+            super::island::hint(icon::CUP, if on { "PC maintenu éveillé" } else { "Veille normale" });
         }
         Act::Toggle("hullsettings") => {
             close(false);
@@ -1237,7 +1237,7 @@ pub fn act(which: Act) {
                 set_mic(Some(m));
                 mic_hint(m);
             } else {
-                super::island::hint(icon::MIC_OFF, "No microphone");
+                super::island::hint(icon::MIC_OFF, "Aucun micro");
             }
         }
         Act::Toggle("hotspot") => {
@@ -1252,7 +1252,7 @@ pub fn act(which: Act) {
                         redraw(a);
                     });
                     match r {
-                        Ok(()) => super::island::hint(icon::HOTSPOT, if on { "Hotspot on" } else { "Hotspot off" }),
+                        Ok(()) => super::island::hint(icon::HOTSPOT, if on { "Partage activé" } else { "Partage désactivé" }),
                         Err(e) => super::island::hint(icon::HOTSPOT, e),
                     }
                 });
@@ -1564,9 +1564,9 @@ pub fn act(which: Act) {
                 post_mail(Mail::Power(sys::power::get()));
             });
             let label = match m {
-                sys::power::Mode::Efficiency => "Best power efficiency",
-                sys::power::Mode::Balanced => "Balanced",
-                sys::power::Mode::Performance => "Best performance",
+                sys::power::Mode::Efficiency => "Économie d'énergie",
+                sys::power::Mode::Balanced => "Équilibré",
+                sys::power::Mode::Performance => "Performances maximales",
             };
             super::island::hint(match m {
                 sys::power::Mode::Efficiency => icon::LEAF,
@@ -2629,16 +2629,16 @@ fn context_menu(x: i32, y: i32) {
             let Some(n) = with_app(|a| a.quick.nets.iter().flatten().flatten().nth(i).cloned()).flatten() else { return };
             let mut e = Vec::new();
             if n.connected {
-                e.push(Entry::item(1, icon::CLOSE, "Disconnect"));
+                e.push(Entry::item(1, icon::CLOSE, "Déconnecter"));
             } else {
-                e.push(Entry::item(2, icon::WIFI, "Connect"));
+                e.push(Entry::item(2, icon::WIFI, "Connecter"));
             }
             if n.profile.is_some() {
-                e.push(Entry::item(3, icon::TRASH, "Forget"));
+                e.push(Entry::item(3, icon::TRASH, "Oublier"));
             }
             e.push(Entry::Sep);
-            e.push(Entry::item(4, icon::SETTINGS, "Wi-Fi settings"));
-            let state = if n.connected { "Connected" } else if n.profile.is_some() { "Saved" } else if n.secured { "Secured" } else { "Open" };
+            e.push(Entry::item(4, icon::SETTINGS, "Paramètres Wi-Fi"));
+            let state = if n.connected { "Connecté" } else if n.profile.is_some() { "Enregistré" } else if n.secured { "Sécurisé" } else { "Ouvert" };
             menu::open((n.ssid.clone(), state.into(), Some(Mark::Icon(icon::WIFI))), e, at, move |id| match id {
                 1 => act(Act::NetLeave(i)),
                 2 if view::wants_password(&n, None) => act(Act::Net(i)),
@@ -2651,11 +2651,11 @@ fn context_menu(x: i32, y: i32) {
             let Some(d) = with_app(|a| a.quick.devices.iter().flatten().nth(i).cloned()).flatten() else { return };
             let mut e = Vec::new();
             if d.can_connect() {
-                e.push(Entry::item(1, if d.connected { icon::CLOSE } else { icon::BLUETOOTH }, if d.connected { "Disconnect" } else { "Connect" }));
+                e.push(Entry::item(1, if d.connected { icon::CLOSE } else { icon::BLUETOOTH }, if d.connected { "Déconnecter" } else { "Connecter" }));
             }
-            e.push(Entry::item(2, icon::TRASH, "Forget"));
+            e.push(Entry::item(2, icon::TRASH, "Oublier"));
             e.push(Entry::Sep);
-            e.push(Entry::item(3, icon::SETTINGS, "Bluetooth settings"));
+            e.push(Entry::item(3, icon::SETTINGS, "Paramètres Bluetooth"));
             menu::open((d.name.clone(), if d.connected { "Connected".into() } else { "Not connected".into() }, Some(Mark::Icon(icon::BLUETOOTH))), e, at, move |id| match id {
                 1 => act(Act::DevConnect(i)),
                 2 => act(Act::DevForget(i)),
@@ -2663,7 +2663,7 @@ fn context_menu(x: i32, y: i32) {
             }, back);
         }
         Some(Act::Todo(i) | Act::TodoEdit(i) | Act::TodoDrop(i)) => {
-            let e = vec![Entry::item(1, icon::PENCIL, "Edit"), Entry::item(2, icon::TRASH, "Remove")];
+            let e = vec![Entry::item(1, icon::PENCIL, "Modifier"), Entry::item(2, icon::TRASH, "Supprimer")];
             let text = with_app(|a| a.extras.plans.todos.get(i).map(|t| t.text.clone())).flatten().unwrap_or_default();
             menu::open((text, String::new(), Some(Mark::Icon(icon::TODO))), e, at, move |id| act(if id == 1 { Act::TodoEdit(i) } else { Act::TodoDrop(i) }), back);
         }
@@ -2671,7 +2671,7 @@ fn context_menu(x: i32, y: i32) {
             let here = control_at(x, y);
             // A control of the grid; elsewhere on the panel (or on a page), the control centre's own menu.
             let Some((at_entry, id)) = here.or_else(|| hit.and_then(control_of).map(|id| (usize::MAX, id))) else {
-                let e = vec![Entry::item(1, icon::PENCIL, "Edit controls"), Entry::item(2, icon::SLIDERS, "Hull settings")];
+                let e = vec![Entry::item(1, icon::PENCIL, "Modifier les contrôles"), Entry::item(2, icon::SLIDERS, "Paramètres Hull")];
                 menu::open(("Control centre".into(), String::new(), Some(Mark::Icon(icon::SLIDERS))), e, at, |id| if id == 1 { act(Act::Edit) } else { act(Act::Toggle("hullsettings")) }, back);
                 return;
             };
@@ -2683,7 +2683,7 @@ fn context_menu(x: i32, y: i32) {
                 e.push(Entry::item(1, icon::CHEVRON, format!("Open {}", d.title())));
             }
             if !settings_uri(id).is_empty() {
-                e.push(Entry::item(2, icon::SETTINGS, "Windows settings"));
+                e.push(Entry::item(2, icon::SETTINGS, "Paramètres Windows"));
             }
             if let Some(now) = size.filter(|_| k.sizes.len() > 1) {
                 if !e.is_empty() {
@@ -2696,11 +2696,11 @@ fn context_menu(x: i32, y: i32) {
             }
             let can_bar = config::BAR_ITEMS.iter().any(|b| b.0 == id);
             if can_bar && c.zone_of(id).is_none() {
-                e.push(Entry::item(3, icon::PIN, if c.bar_is_empty() { "Add to the dock" } else { "Add to the top bar" }));
+                e.push(Entry::item(3, icon::PIN, if c.bar_is_empty() { "Ajouter au dock" } else { "Ajouter à la barre" }));
             }
-            e.push(Entry::item(4, icon::PENCIL, "Edit controls"));
+            e.push(Entry::item(4, icon::PENCIL, "Modifier les contrôles"));
             if at_entry != usize::MAX {
-                e.push(Entry::item(5, icon::MINUS, "Remove"));
+                e.push(Entry::item(5, icon::MINUS, "Retirer"));
             }
             menu::open((k.label.into(), String::new(), Some(Mark::Icon(super::topbar::icon_of(id)))), e, at, move |pick| match pick {
                 1 => {

@@ -63,7 +63,7 @@ pub fn open() {
     }
     // It has the keyboard, for Esc.
     sys::tasks::activate(h);
-    island::hint(icon::TEXT, "Draw a box around the text");
+    island::hint(icon::TEXT, "Sélectionnez le texte à copier");
 }
 
 pub fn close() {
@@ -92,7 +92,7 @@ fn read(r: RECT) {
         }
         let t = sys::ocr::read(r);
         ui_call(move || match t {
-            Ok(t) if t.is_empty() => island::hint(icon::TEXT, "No text there"),
+            Ok(t) if t.is_empty() => island::hint(icon::TEXT, "Aucun texte détecté"),
             Ok(t) => {
                 let h = super::with_app(|a| a.launcher.hwnd).unwrap_or_default();
                 let kept = TRYING.lock().is_ok_and(|mut k| k.as_mut().map(|k| k.clone_from(&t)).is_some());
@@ -100,7 +100,7 @@ fn read(r: RECT) {
                     let n = t.split_whitespace().count();
                     island::hint(icon::TEXT, if n == 1 { "1 word copied".to_string() } else { format!("{n} words copied") });
                 } else {
-                    island::hint(icon::WARN, "The clipboard is in use");
+                    island::hint(icon::WARN, "Le presse-papiers est occupé");
                 }
             }
             Err(e) => island::hint(icon::WARN, e),

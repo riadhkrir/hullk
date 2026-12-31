@@ -40,6 +40,7 @@ pub mod island;
 pub mod launcher;
 pub mod line;
 pub mod notif;
+pub mod downloads;
 pub mod drop;
 pub mod icons;
 pub mod idle;
@@ -186,6 +187,7 @@ pub struct App {
     pub capture: capture::Capture,
     pub calendar: calendar::Calendar,
     pub shelf: shelf::Shelf,
+    pub downloads: downloads::Downloads,
     pub picker: picker::Picker,
     pub ghost: ghost::Ghost,
     pub tips: tips::Tips,
@@ -295,6 +297,7 @@ pub fn run(opts: Options) {
         capture: capture::Capture::create(),
         calendar: calendar::Calendar::create(),
         shelf: shelf::Shelf::create(),
+        downloads: downloads::Downloads::create(),
         picker: picker::Picker::create(),
         ghost: ghost::Ghost::create(),
         tips: tips::Tips::create(),
@@ -381,6 +384,9 @@ pub fn run(opts: Options) {
     clipboard::start(clipboard::trying_out() || opts.use_config && opts.quit_after.is_none() && !std::env::args().any(|a| a == "--shots"));
     extras::start(opts.use_config && opts.quit_after.is_none() && !std::env::args().any(|a| a == "--shots"));
     shelf::start(opts.use_config && opts.quit_after.is_none() && !std::env::args().any(|a| a == "--shots"));
+    if opts.quit_after.is_none() && !std::env::args().any(|a| a == "--shots") {
+        taskbar::refresh_trash();
+    }
     let clip_on = hears_copies(&config::get());
     sys::clip::listen(tb_hwnd, clip_on);
     drop::register(tb_hwnd);
@@ -845,6 +851,9 @@ pub fn close_popups_except(keep: HWND) {
     }
     if with_app(|a| a.shelf.hwnd != keep).unwrap_or(false) {
         shelf::close();
+    }
+    if with_app(|a| a.downloads.hwnd != keep).unwrap_or(false) {
+        downloads::close();
     }
     if with_app(|a| a.picker.hwnd != keep).unwrap_or(false) {
         picker::close();

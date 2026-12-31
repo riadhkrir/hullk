@@ -55,33 +55,33 @@ pub enum Item {
 
 /// What it lists: the item, its name, and the letter Windows gives it. In few groups: it is long enough.
 pub const ITEMS: [(Item, &str, char); 22] = [
-    (Item::Apps, "Installed apps", 'P'),
-    (Item::Mobility, "Mobility Center", 'B'),
-    (Item::Power, "Power options", 'O'),
-    (Item::Events, "Event Viewer", 'V'),
-    (Item::System, "System", 'Y'),
-    (Item::Devices, "Device Manager", 'M'),
-    (Item::Network, "Network connections", 'W'),
-    (Item::Disks, "Disk Management", 'K'),
-    (Item::Computer, "Computer Management", 'G'),
+    (Item::Apps, "Applications installées", 'P'),
+    (Item::Mobility, "Centre de mobilité", 'B'),
+    (Item::Power, "Options d'alimentation", 'O'),
+    (Item::Events, "Observateur d'événements", 'V'),
+    (Item::System, "Système", 'Y'),
+    (Item::Devices, "Gestionnaire de périphériques", 'M'),
+    (Item::Network, "Connexions réseau", 'W'),
+    (Item::Disks, "Gestion des disques", 'K'),
+    (Item::Computer, "Gestion de l'ordinateur", 'G'),
     (Item::Sep, "", ' '),
     (Item::Terminal, "Terminal", 'I'),
     (Item::TerminalAdmin, "Terminal (Admin)", 'A'),
-    (Item::TaskManager, "Task Manager", 'T'),
-    (Item::Settings, "Settings", 'N'),
-    (Item::Files, "File Explorer", 'E'),
-    (Item::Search, "Search", 'S'),
-    (Item::Run, "Run", 'R'),
-    (Item::Desktop, "Desktop", 'D'),
+    (Item::TaskManager, "Gestionnaire des tâches", 'T'),
+    (Item::Settings, "Paramètres", 'N'),
+    (Item::Files, "Explorateur de fichiers", 'E'),
+    (Item::Search, "Rechercher", 'S'),
+    (Item::Run, "Exécuter", 'R'),
+    (Item::Desktop, "Bureau", 'D'),
     (Item::Sep, "", ' '),
-    (Item::Session, "Shut down or sign out", 'U'),
-    (Item::HullSettings, "Hull settings", 'H'),
-    (Item::QuitHull, "Quit Hull", 'Q'),
+    (Item::Session, "Arrêter ou se déconnecter", 'U'),
+    (Item::HullSettings, "Paramètres Hull", 'H'),
+    (Item::QuitHull, "Quitter Hull", 'Q'),
 ];
 
 /// The second panel.
 pub const SESSION: [(Item, &str, char); 5] =
-    [(Item::SignOut, "Sign out", 'I'), (Item::Sleep, "Sleep", 'S'), (Item::Hibernate, "Hibernate", 'H'), (Item::ShutDown, "Shut down", 'U'), (Item::Restart, "Restart", 'R')];
+    [(Item::SignOut, "Se déconnecter", 'I'), (Item::Sleep, "Mettre en veille", 'S'), (Item::Hibernate, "Veille prolongée", 'H'), (Item::ShutDown, "Arrêter", 'U'), (Item::Restart, "Redémarrer", 'R')];
 
 /// The second panel's rows (no Hibernate where it is off).
 fn session() -> Vec<(Item, &'static str, char)> {
@@ -295,7 +295,7 @@ fn run(row: Row) {
         }
         // Windows' Run box, by the way that needs no key: R may still be held.
         Item::Run => {
-            super::opening::start("Run", Default::default(), || apps::run_program("rundll32.exe", "shell32.dll,#61"));
+            super::opening::start("Exécuter", Default::default(), || apps::run_program("rundll32.exe", "shell32.dll,#61"));
             Ok(())
         }
         Item::Mobility => tool("mblctr.exe", None, None),

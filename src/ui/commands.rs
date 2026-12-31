@@ -27,100 +27,100 @@ const fn cmd(group: &'static str, id: &'static str, label: &'static str, icon: &
     Command { id, label, group, icon, keys }
 }
 
-const OPEN: &str = "Open";
-const WIN: &str = "Windows";
-const DOCK: &str = "Dock apps";
-const SWITCH: &str = "Switches";
-const SOUND: &str = "Sound and media";
+const OPEN: &str = "Ouvrir";
+const WIN: &str = "Fenêtres";
+const DOCK: &str = "Applis du dock";
+const SWITCH: &str = "Interrupteurs";
+const SOUND: &str = "Son et médias";
 const CAPTURE: &str = "Capture";
 const HULL: &str = "Hull";
-const POWER: &str = "Power";
+const POWER: &str = "Alimentation";
 
 pub const COMMANDS: [Command; 84] = [
-    cmd(OPEN, "search", "Search", icon::SEARCH, &["Win", "Win+S"]),
-    cmd(OPEN, "commands", "Search commands", icon::SEARCH, &[]),
-    cmd(OPEN, "control", "Control centre", icon::CONTROLS, &["Win+A"]),
+    cmd(OPEN, "search", "Rechercher", icon::SEARCH, &["Win", "Win+S"]),
+    cmd(OPEN, "commands", "Rechercher une commande", icon::SEARCH, &[]),
+    cmd(OPEN, "control", "Centre de contrôle", icon::CONTROLS, &["Win+A"]),
     cmd(OPEN, "notifications", "Notifications", icon::BELL, &["Win+N"]),
-    cmd(OPEN, "calendar", "Calendar", icon::CLOCK, &[]),
-    cmd(OPEN, "clipboard", "Clipboard history", icon::CLIPBOARD, &["Win+V"]),
-    cmd(OPEN, "shelf", "Shelf", icon::SHELF, &[]),
-    cmd(OPEN, "overview", "Task View", icon::GRID, &["Win+Tab"]),
-    cmd(OPEN, "files", "File manager", icon::FOLDER, &["Win+E"]),
-    cmd(OPEN, "wifi-networks", "Wi-Fi networks", icon::WIFI, &[]),
-    cmd(OPEN, "bluetooth-devices", "Bluetooth devices", icon::BLUETOOTH, &[]),
-    cmd(OPEN, "mixer", "App volumes and output", icon::MIXER, &[]),
-    cmd(OPEN, "project", "Project to a screen", icon::PROJECT, &[]),
-    cmd(OPEN, "cast", "Cast", icon::CAST, &[]),
-    cmd(OPEN, "keyboard", "Keyboard layouts", icon::KEYBOARD, &[]),
-    cmd(OPEN, "eject", "Eject a USB drive", icon::USB, &[]),
-    cmd(OPEN, "windows-settings", "Windows settings", icon::SETTINGS, &[]),
-    cmd(WIN, "desktop", "Show desktop", icon::DESKTOP, &["Win+D"]),
-    cmd(WIN, "minimize-all", "Minimize all windows", icon::MINIMIZE, &["Win+M"]),
-    cmd(WIN, "restore-all", "Bring minimized windows back", icon::WINDOW, &["Win+Shift+M"]),
-    cmd(WIN, "snap", "Snap layouts", icon::WINDOW, &["Win+Z"]),
-    cmd(WIN, "snap-left", "Snap left", icon::WINDOW, &["Win+Left"]),
-    cmd(WIN, "snap-right", "Snap right", icon::WINDOW, &["Win+Right"]),
-    cmd(WIN, "snap-up", "Maximize or snap up", icon::WINDOW, &["Win+Up"]),
-    cmd(WIN, "snap-down", "Restore or snap down", icon::WINDOW, &["Win+Down"]),
-    cmd(WIN, "close-window", "Close the window in front", icon::CLOSE, &[]),
-    cmd(WIN, "force-quit", "Force quit the app in front", icon::WARN, &[]),
-    cmd(WIN, "switch-windows", "Switch to the last window", icon::WINDOW, &[]),
-    cmd(WIN, "desktop-next", "Next desktop", icon::CHEVRON, &[]),
-    cmd(WIN, "desktop-previous", "Previous desktop", icon::CHEVRON_LEFT, &[]),
-    cmd(WIN, "window-to-desktop-1", "Move the window to desktop 1", icon::DESKTOP, &["Win+Ctrl+1"]),
-    cmd(WIN, "window-to-desktop-2", "Move the window to desktop 2", icon::DESKTOP, &["Win+Ctrl+2"]),
-    cmd(WIN, "window-to-desktop-3", "Move the window to desktop 3", icon::DESKTOP, &["Win+Ctrl+3"]),
-    cmd(WIN, "window-to-desktop-4", "Move the window to desktop 4", icon::DESKTOP, &["Win+Ctrl+4"]),
-    cmd(WIN, "window-to-desktop-5", "Move the window to desktop 5", icon::DESKTOP, &["Win+Ctrl+5"]),
-    cmd(WIN, "window-to-desktop-6", "Move the window to desktop 6", icon::DESKTOP, &["Win+Ctrl+6"]),
-    cmd(WIN, "window-to-desktop-7", "Move the window to desktop 7", icon::DESKTOP, &["Win+Ctrl+7"]),
-    cmd(WIN, "window-to-desktop-8", "Move the window to desktop 8", icon::DESKTOP, &["Win+Ctrl+8"]),
-    cmd(WIN, "window-to-desktop-9", "Move the window to desktop 9", icon::DESKTOP, &["Win+Ctrl+9"]),
-    cmd(DOCK, "app-1", "App 1 on the dock", icon::DOCK, &["Win+1"]),
-    cmd(DOCK, "app-2", "App 2 on the dock", icon::DOCK, &["Win+2"]),
-    cmd(DOCK, "app-3", "App 3 on the dock", icon::DOCK, &["Win+3"]),
-    cmd(DOCK, "app-4", "App 4 on the dock", icon::DOCK, &["Win+4"]),
-    cmd(DOCK, "app-5", "App 5 on the dock", icon::DOCK, &["Win+5"]),
-    cmd(DOCK, "app-6", "App 6 on the dock", icon::DOCK, &["Win+6"]),
-    cmd(DOCK, "app-7", "App 7 on the dock", icon::DOCK, &["Win+7"]),
-    cmd(DOCK, "app-8", "App 8 on the dock", icon::DOCK, &["Win+8"]),
-    cmd(DOCK, "app-9", "App 9 on the dock", icon::DOCK, &["Win+9"]),
-    cmd(DOCK, "app-10", "App 10 on the dock", icon::DOCK, &["Win+0"]),
-    cmd(SWITCH, "wifi", "Wi-Fi on or off", icon::WIFI, &[]),
-    cmd(SWITCH, "bluetooth", "Bluetooth on or off", icon::BLUETOOTH, &[]),
-    cmd(SWITCH, "airplane", "Airplane mode", icon::PLANE, &[]),
-    cmd(SWITCH, "dnd", "Do not disturb", icon::DND, &[]),
-    cmd(SWITCH, "dark", "Dark mode", icon::CONTRAST, &[]),
-    cmd(SWITCH, "awake", "Keep awake", icon::CUP, &[]),
-    cmd(SWITCH, "hotspot", "Mobile hotspot", icon::HOTSPOT, &[]),
-    cmd(SWITCH, "nightlight", "Night light settings", icon::SUNSET, &[]),
-    cmd(SOUND, "mic", "Mute the microphone", icon::MIC, &[]),
-    cmd(SOUND, "mute", "Mute", icon::SPEAKER, &[]),
-    cmd(SOUND, "next-output", "Switch sound output", icon::HEADPHONES, &[]),
-    cmd(SOUND, "volume-up", "Volume up", icon::VOLUME, &[]),
-    cmd(SOUND, "volume-down", "Volume down", icon::VOLUME, &[]),
-    cmd(SOUND, "play", "Play or pause", icon::PLAY, &[]),
-    cmd(SOUND, "next", "Next track", icon::NEXT, &[]),
-    cmd(SOUND, "previous", "Previous track", icon::PREV, &[]),
-    cmd(CAPTURE, "screenshot", "Screenshot", icon::CROP, &[]),
-    cmd(CAPTURE, "text", "Screenshot to text", icon::TEXT, &[]),
-    cmd(CAPTURE, "record", "Record the screen", icon::RECORD, &[]),
-    cmd(CAPTURE, "color-picker", "Colour picker", icon::DROPPER, &["Win+Shift+C"]),
-    cmd(HULL, "settings", "Hull settings", icon::SLIDERS, &[]),
-    cmd(HULL, "shortcuts", "Hull's shortcuts", icon::KEYBOARD, &[]),
-    cmd(HULL, "next-theme", "Next theme", icon::CONTRAST, &[]),
-    cmd(HULL, "edit-controls", "Edit the control centre", icon::PENCIL, &[]),
-    cmd(HULL, "restart-hull", "Restart Hull", icon::RESET, &[]),
-    cmd(HULL, "quit", "Quit Hull", icon::CLOSE, &[]),
-    cmd(POWER, "power-menu", "Power menu", icon::POWER, &["Win+X"]),
-    cmd(POWER, "lock", "Lock screen", icon::LOCK, &[]),
-    cmd(POWER, "sleep", "Sleep", icon::SLEEP, &[]),
-    cmd(POWER, "hibernate", "Hibernate", icon::SLEEP, &[]),
-    cmd(POWER, "sign-out", "Sign out", icon::PERSON, &[]),
-    cmd(POWER, "restart", "Restart the PC", icon::REFRESH, &[]),
-    cmd(POWER, "shut-down", "Shut down", icon::POWER, &[]),
-    cmd(POWER, "brightness-up", "Brightness up", icon::SUN, &[]),
-    cmd(POWER, "brightness-down", "Brightness down", icon::SUN, &[]),
+    cmd(OPEN, "calendar", "Calendrier", icon::CLOCK, &[]),
+    cmd(OPEN, "clipboard", "Historique du presse-papiers", icon::CLIPBOARD, &["Win+V"]),
+    cmd(OPEN, "shelf", "Étagère", icon::SHELF, &[]),
+    cmd(OPEN, "overview", "Vue des tâches", icon::GRID, &["Win+Tab"]),
+    cmd(OPEN, "files", "Explorateur de fichiers", icon::FOLDER, &["Win+E"]),
+    cmd(OPEN, "wifi-networks", "Réseaux Wi-Fi", icon::WIFI, &[]),
+    cmd(OPEN, "bluetooth-devices", "Appareils Bluetooth", icon::BLUETOOTH, &[]),
+    cmd(OPEN, "mixer", "Volumes des applis et sortie", icon::MIXER, &[]),
+    cmd(OPEN, "project", "Projeter sur un écran", icon::PROJECT, &[]),
+    cmd(OPEN, "cast", "Diffuser", icon::CAST, &[]),
+    cmd(OPEN, "keyboard", "Dispositions du clavier", icon::KEYBOARD, &[]),
+    cmd(OPEN, "eject", "Éjecter une clé USB", icon::USB, &[]),
+    cmd(OPEN, "windows-settings", "Paramètres Windows", icon::SETTINGS, &[]),
+    cmd(WIN, "desktop", "Afficher le bureau", icon::DESKTOP, &["Win+D"]),
+    cmd(WIN, "minimize-all", "Réduire toutes les fenêtres", icon::MINIMIZE, &["Win+M"]),
+    cmd(WIN, "restore-all", "Restaurer les fenêtres réduites", icon::WINDOW, &["Win+Shift+M"]),
+    cmd(WIN, "snap", "Ancrage des fenêtres", icon::WINDOW, &["Win+Z"]),
+    cmd(WIN, "snap-left", "Ancrer à gauche", icon::WINDOW, &["Win+Left"]),
+    cmd(WIN, "snap-right", "Ancrer à droite", icon::WINDOW, &["Win+Right"]),
+    cmd(WIN, "snap-up", "Agrandir ou ancrer en haut", icon::WINDOW, &["Win+Up"]),
+    cmd(WIN, "snap-down", "Restaurer ou ancrer en bas", icon::WINDOW, &["Win+Down"]),
+    cmd(WIN, "close-window", "Fermer la fenêtre active", icon::CLOSE, &[]),
+    cmd(WIN, "force-quit", "Forcer à quitter l'appli active", icon::WARN, &[]),
+    cmd(WIN, "switch-windows", "Revenir à la fenêtre précédente", icon::WINDOW, &[]),
+    cmd(WIN, "desktop-next", "Bureau suivant", icon::CHEVRON, &[]),
+    cmd(WIN, "desktop-previous", "Bureau précédent", icon::CHEVRON_LEFT, &[]),
+    cmd(WIN, "window-to-desktop-1", "Déplacer la fenêtre vers le bureau 1", icon::DESKTOP, &["Win+Ctrl+1"]),
+    cmd(WIN, "window-to-desktop-2", "Déplacer la fenêtre vers le bureau 2", icon::DESKTOP, &["Win+Ctrl+2"]),
+    cmd(WIN, "window-to-desktop-3", "Déplacer la fenêtre vers le bureau 3", icon::DESKTOP, &["Win+Ctrl+3"]),
+    cmd(WIN, "window-to-desktop-4", "Déplacer la fenêtre vers le bureau 4", icon::DESKTOP, &["Win+Ctrl+4"]),
+    cmd(WIN, "window-to-desktop-5", "Déplacer la fenêtre vers le bureau 5", icon::DESKTOP, &["Win+Ctrl+5"]),
+    cmd(WIN, "window-to-desktop-6", "Déplacer la fenêtre vers le bureau 6", icon::DESKTOP, &["Win+Ctrl+6"]),
+    cmd(WIN, "window-to-desktop-7", "Déplacer la fenêtre vers le bureau 7", icon::DESKTOP, &["Win+Ctrl+7"]),
+    cmd(WIN, "window-to-desktop-8", "Déplacer la fenêtre vers le bureau 8", icon::DESKTOP, &["Win+Ctrl+8"]),
+    cmd(WIN, "window-to-desktop-9", "Déplacer la fenêtre vers le bureau 9", icon::DESKTOP, &["Win+Ctrl+9"]),
+    cmd(DOCK, "app-1", "Appli 1 du dock", icon::DOCK, &["Win+1"]),
+    cmd(DOCK, "app-2", "Appli 2 du dock", icon::DOCK, &["Win+2"]),
+    cmd(DOCK, "app-3", "Appli 3 du dock", icon::DOCK, &["Win+3"]),
+    cmd(DOCK, "app-4", "Appli 4 du dock", icon::DOCK, &["Win+4"]),
+    cmd(DOCK, "app-5", "Appli 5 du dock", icon::DOCK, &["Win+5"]),
+    cmd(DOCK, "app-6", "Appli 6 du dock", icon::DOCK, &["Win+6"]),
+    cmd(DOCK, "app-7", "Appli 7 du dock", icon::DOCK, &["Win+7"]),
+    cmd(DOCK, "app-8", "Appli 8 du dock", icon::DOCK, &["Win+8"]),
+    cmd(DOCK, "app-9", "Appli 9 du dock", icon::DOCK, &["Win+9"]),
+    cmd(DOCK, "app-10", "Appli 10 du dock", icon::DOCK, &["Win+0"]),
+    cmd(SWITCH, "wifi", "Activer / désactiver le Wi-Fi", icon::WIFI, &[]),
+    cmd(SWITCH, "bluetooth", "Activer / désactiver le Bluetooth", icon::BLUETOOTH, &[]),
+    cmd(SWITCH, "airplane", "Mode avion", icon::PLANE, &[]),
+    cmd(SWITCH, "dnd", "Ne pas déranger", icon::DND, &[]),
+    cmd(SWITCH, "dark", "Mode sombre", icon::CONTRAST, &[]),
+    cmd(SWITCH, "awake", "Rester éveillé", icon::CUP, &[]),
+    cmd(SWITCH, "hotspot", "Point d'accès mobile", icon::HOTSPOT, &[]),
+    cmd(SWITCH, "nightlight", "Réglages de l'éclairage nocturne", icon::SUNSET, &[]),
+    cmd(SOUND, "mic", "Couper le micro", icon::MIC, &[]),
+    cmd(SOUND, "mute", "Muet", icon::SPEAKER, &[]),
+    cmd(SOUND, "next-output", "Changer de sortie audio", icon::HEADPHONES, &[]),
+    cmd(SOUND, "volume-up", "Monter le volume", icon::VOLUME, &[]),
+    cmd(SOUND, "volume-down", "Baisser le volume", icon::VOLUME, &[]),
+    cmd(SOUND, "play", "Lecture / pause", icon::PLAY, &[]),
+    cmd(SOUND, "next", "Piste suivante", icon::NEXT, &[]),
+    cmd(SOUND, "previous", "Piste précédente", icon::PREV, &[]),
+    cmd(CAPTURE, "screenshot", "Capture d'écran", icon::CROP, &[]),
+    cmd(CAPTURE, "text", "Extraire le texte à l'écran", icon::TEXT, &[]),
+    cmd(CAPTURE, "record", "Enregistrer l'écran", icon::RECORD, &[]),
+    cmd(CAPTURE, "color-picker", "Pipette couleur", icon::DROPPER, &["Win+Shift+C"]),
+    cmd(HULL, "settings", "Paramètres Hull", icon::SLIDERS, &[]),
+    cmd(HULL, "shortcuts", "Raccourcis Hull", icon::KEYBOARD, &[]),
+    cmd(HULL, "next-theme", "Thème suivant", icon::CONTRAST, &[]),
+    cmd(HULL, "edit-controls", "Modifier le centre de contrôle", icon::PENCIL, &[]),
+    cmd(HULL, "restart-hull", "Redémarrer Hull", icon::RESET, &[]),
+    cmd(HULL, "quit", "Quitter Hull", icon::CLOSE, &[]),
+    cmd(POWER, "power-menu", "Menu d'alimentation", icon::POWER, &["Win+X"]),
+    cmd(POWER, "lock", "Verrouiller l'écran", icon::LOCK, &[]),
+    cmd(POWER, "sleep", "Mettre en veille", icon::SLEEP, &[]),
+    cmd(POWER, "hibernate", "Veille prolongée", icon::SLEEP, &[]),
+    cmd(POWER, "sign-out", "Se déconnecter", icon::PERSON, &[]),
+    cmd(POWER, "restart", "Redémarrer le PC", icon::REFRESH, &[]),
+    cmd(POWER, "shut-down", "Arrêter", icon::POWER, &[]),
+    cmd(POWER, "brightness-up", "Augmenter la luminosité", icon::SUN, &[]),
+    cmd(POWER, "brightness-down", "Baisser la luminosité", icon::SUN, &[]),
 ];
 
 pub fn find(id: &str) -> Option<&'static Command> {
@@ -155,10 +155,10 @@ pub fn usable(c: &Command) -> bool {
 /// for.
 pub fn asks_first(id: &str, on: HWND) -> Option<String> {
     Some(match id {
-        "sign-out" => "Again to sign out".into(),
-        "restart" => "Again to restart the PC".into(),
-        "shut-down" => "Again to shut down".into(),
-        "force-quit" => format!("Again to force quit {}", app_name(on)?),
+        "sign-out" => "Appuyez encore pour vous déconnecter".into(),
+        "restart" => "Appuyez encore pour redémarrer le PC".into(),
+        "shut-down" => "Appuyez encore pour arrêter".into(),
+        "force-quit" => format!("Appuyez encore pour forcer à quitter {}", app_name(on)?),
         _ => return None,
     })
 }
@@ -224,7 +224,7 @@ pub fn run_on(id: &str, fg: HWND) -> bool {
         "shelf" => super::shelf::toggle(),
         "color-picker" => super::picker::toggle(),
         "overview" => super::overview::toggle(),
-        "files" => super::opening::start("the file manager", Default::default(), || {
+        "files" => super::opening::start("l'explorateur de fichiers", Default::default(), || {
             sys::apps::open_file_manager();
             Ok(())
         }),
@@ -246,15 +246,15 @@ pub fn run_on(id: &str, fg: HWND) -> bool {
         "snap-down" => sys::snap::arrow(fg, sys::snap::Arrow::Down),
         "close-window" if sys::tasks::is_task(fg) => sys::tasks::close(fg),
         "force-quit" => match app_name(fg).map(|n| (sys::tasks::force_quit(fg), n)) {
-            Some((Ok(()), n)) => super::island::hint(icon::CLOSE, format!("{n} was ended")),
+            Some((Ok(()), n)) => super::island::hint(icon::CLOSE, format!("{n} a été arrêté")),
             Some((Err(e), _)) => super::island::hint(icon::WARN, e),
-            None => super::island::hint(icon::WARN, "No app is in front"),
+            None => super::island::hint(icon::WARN, "Aucune application au premier plan"),
         },
         "next-output" => super::spawn("hull-output", || {
             let all = sys::mixer::outputs().unwrap_or_default();
             let said = match sys::mixer::after(&all) {
                 Some(o) => sys::mixer::set_output(&o.id).map(|_| o.name.clone()).unwrap_or_else(|e| e),
-                None => all.first().map_or("No sound output".into(), |o| format!("Only {}", o.name)),
+                None => all.first().map_or("Aucune sortie audio".into(), |o| format!("Uniquement {}", o.name)),
             };
             super::ui_call(move || {
                 super::follow_volume();
@@ -266,7 +266,7 @@ pub fn run_on(id: &str, fg: HWND) -> bool {
         "eject" => super::spawn("hull-eject", || {
             let all = sys::eject::drives();
             super::ui_call(move || match &all[..] {
-                [] => super::island::hint(icon::USB, "No USB drive is in"),
+                [] => super::island::hint(icon::USB, "Aucune clé USB détectée"),
                 [one] => eject(one.clone()),
                 // Which one is chosen in the search.
                 _ => launcher::open_with("eject"),
@@ -333,10 +333,10 @@ fn to_desktop(fg: HWND, to: usize) {
     // From a dialog, its app's window goes.
     let fg = again.unwrap_or_else(|| if sys::tasks::is_task(fg) { fg } else { unsafe { GetAncestor(fg, GA_ROOTOWNER) } });
     if again.is_none() && !sys::tasks::is_task(fg) {
-        return super::island::hint(icon::WARN, "No window is in front");
+        return super::island::hint(icon::WARN, "Aucune fenêtre au premier plan");
     }
     if sys::tasks::out_of_reach(fg) {
-        return super::island::hint(icon::WARN, "Windows does not let Hull move a window of an administrator's app");
+        return super::island::hint(icon::WARN, "Windows empêche Hull de déplacer une fenêtre administrateur");
     }
     let h = fg.0 as isize;
     super::spawn("hull-to-desktop", move || {
@@ -360,7 +360,7 @@ pub fn eject(d: sys::eject::Drive) {
     super::spawn("hull-eject", move || {
         let r = sys::eject::eject(&d);
         super::ui_call(move || match r {
-            Ok(()) => super::island::hint(icon::USB, format!("{} can be unplugged", d.label())),
+            Ok(()) => super::island::hint(icon::USB, format!("{} peut être retiré en toute sécurité", d.label())),
             Err(e) => super::island::hint(icon::WARN, e),
         });
     });

@@ -360,7 +360,7 @@ fn take() {
         p.shot.as_ref().map(|s| (p.stage, p.lens, s.area))
     })
     .flatten() else {
-        super::island::hint(icon::WARN, "The screen could not be read. Try again");
+        super::island::hint(icon::WARN, "Impossible de lire l'écran. Réessayez");
         return;
     };
     unsafe {
@@ -777,7 +777,7 @@ fn render(a: &mut App) {
                 hits.push((r, Hit::Value(i)));
             }
             let all = format!("Copy all {}", colours.len());
-            let again = (Hit::Again, icon::DROPPER, if several { "Pick again" } else { "Pick another" });
+            let again = (Hit::Again, icon::DROPPER, if several { "Reprendre" } else { "Autre couleur" });
             let ic = if copied_all { icon::CHECK } else { icon::CLIPBOARD };
             let buttons = [(Hit::All, ic, all.as_str()), again];
             let buttons = if several { &buttons[..] } else { &buttons[1..] };
@@ -830,7 +830,7 @@ fn copy(i: usize) {
         with_app(|a| (a.picker.copied, a.picker.copied_all) = (Some(i), false));
         super::island::hint(icon::DROPPER, format!("{v} copied"));
     } else {
-        super::island::hint(icon::WARN, "This could not be copied. Try again");
+        super::island::hint(icon::WARN, "Impossible de copier. Réessayez");
     }
     gdi::invalidate(hwnd);
 }
@@ -846,7 +846,7 @@ fn copy_all() {
         with_app(|a| (a.picker.copied, a.picker.copied_all) = (None, true));
         super::island::hint(icon::DROPPER, format!("{} colours copied", all.len()));
     } else {
-        super::island::hint(icon::WARN, "These could not be copied. Try again");
+        super::island::hint(icon::WARN, "Impossible de copier. Réessayez");
     }
     gdi::invalidate(hwnd);
 }

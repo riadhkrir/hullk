@@ -293,7 +293,7 @@ fn paint(a: &mut App, was: Option<R>) {
             c.icon(draw::icon::SEARCH, M + PAD + 16.0, M + 28.0, 16.0, theme::accent(), 1.8);
             c.text(&typed, M + PAD + 34.0, M + 10.0, w - 80.0, 36.0, &Text::new(15.0, theme::text()).w(500));
             if n == 0 {
-                c.text("No window has that in its name", M, M + top + PAD, w, CARD_H, &Text::new(13.0, theme::muted()).center());
+                c.text("Aucune fenêtre ne correspond", M, M + top + PAD, w, CARD_H, &Text::new(13.0, theme::muted()).center());
             }
         }
         if n > 0 {
@@ -334,7 +334,7 @@ fn paint(a: &mut App, was: Option<R>) {
                     let isz = 48.0;
                     draw_icon(c, R::new(area.cx() - isz / 2.0, area.cy() - isz / 2.0 - (if t.minimized { 8.0 } else { 0.0 }), isz, isz), if t.minimized { 0.7 } else { 1.0 });
                     if t.minimized {
-                        c.text("Minimized", area.x, area.cy() + 20.0, area.w, 18.0, &Text::new(11.0, theme::muted()).center());
+                        c.text("Réduite", area.x, area.cy() + 20.0, area.w, 18.0, &Text::new(11.0, theme::muted()).center());
                     }
                 }
             }

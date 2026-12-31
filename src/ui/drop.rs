@@ -68,6 +68,10 @@ fn is_shelf(t: Hit) -> bool {
     matches!(t, Hit::Shelf | Hit::Item(super::topbar::Hit::Shelf))
 }
 
+fn is_trash(t: Hit) -> bool {
+    matches!(t, Hit::Trash)
+}
+
 impl Target {
     fn dock(&self) -> HWND {
         HWND(self.dock as _)
@@ -87,6 +91,7 @@ impl Target {
     fn effect(&self, tile: Option<Hit>, allowed: DROPEFFECT) -> DROPEFFECT {
         match tile {
             Some(t) if is_shelf(t) => files::answer(allowed),
+            Some(t) if is_trash(t) && FILES.get() => DROPEFFECT_COPY,
             Some(_) if FILES.get() => DROPEFFECT_COPY,
             // A picture or a text is for the window, not for its tile: that comes forward to take it.
             _ => DROPEFFECT_NONE,
@@ -191,6 +196,15 @@ impl IDropTarget_Impl for Target_Impl {
         }
         let done = match tile {
             Some(t) if is_shelf(t) => super::shelf::take(files::take(d)),
+            Some(t) if is_trash(t) => {
+                let paths = files::files_of(d);
+                let ok = files::move_to_recycle(&paths);
+                if ok {
+                    super::taskbar::refresh_trash();
+                    super::island::hint(super::draw::icon::TRASH, if paths.len() == 1 { "Déplacé dans la Corbeille" } else { "Déplacés dans la Corbeille" });
+                }
+                ok
+            }
             Some(t) => open_in(t, &files::files_of(d)),
             None => false,
         };

@@ -260,11 +260,11 @@ fn paint(a: &mut App, part: Option<R>) -> bool {
             if on || hov {
                 c.rrect(r.x, r.y + 3.0, r.w, r.h - 6.0, round::CARD - 3.0, if on { theme::fill_sel().alpha(1.4) } else { theme::fill() });
             }
-            c.text(&format!("Desktop {}", i + 1), r.x, r.y + 8.0, r.w, 20.0, &Text::new(13.0, if on { theme::text() } else { theme::muted() }).w(if on { 600 } else { 500 }).center());
+            c.text(&format!("Bureau {}", i + 1), r.x, r.y + 8.0, r.w, 20.0, &Text::new(13.0, if on { theme::text() } else { theme::muted() }).w(if on { 600 } else { 500 }).center());
             hits.push((r, Hit::Desktop(i)));
         }
         if items.is_empty() {
-            c.text("No windows open", 0.0, sh / 2.0 - 12.0, sw, 24.0, &Text::new(16.0, ON_DARK).center());
+            c.text("Aucune fenêtre ouverte", 0.0, sh / 2.0 - 12.0, sw, 24.0, &Text::new(16.0, ON_DARK).center());
             return;
         }
         // The previews.
@@ -314,14 +314,14 @@ fn paint(a: &mut App, part: Option<R>) -> bool {
                     Some(p) => c.picture(&p, pr.cx() - isz / 2.0, pr.cy() - isz / 2.0 - 8.0, isz, 0.8),
                     None => c.letter_tile(&t.title, R::new(pr.cx() - isz / 2.0, pr.cy() - isz / 2.0 - 8.0, isz, isz), 10.0),
                 }
-                c.text("Minimized", pr.x, pr.cy() + isz / 2.0, pr.w, 18.0, &Text::new(11.5, theme::muted()).center());
+                c.text("Réduite", pr.x, pr.cy() + isz / 2.0, pr.w, 18.0, &Text::new(11.5, theme::muted()).center());
             } else {
                 c.rrect(pr.x, pr.y, pr.w, pr.h, round::CHIP, theme::fill());
                 thumbs.push((i, pr));
             }
             hits.push((card, Hit::Card(i)));
         }
-        c.text("Click a window to switch   ·   Esc to close", 0.0, sh - 34.0, sw, 20.0, &Text::new(12.0, ON_DARK).center());
+        c.text("Cliquez une fenêtre pour basculer   ·   Échap pour fermer", 0.0, sh - 34.0, sw, 20.0, &Text::new(12.0, ON_DARK).center());
     };
     if let Some(p) = part {
         if !o.surf.patch(p, picture) {

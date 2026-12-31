@@ -133,7 +133,7 @@ fn press(h: Hit) {
 /// What the card tells: a command's keys (or what else to do) and what they are for.
 fn lines(c: &config::Config) -> Vec<(Vec<String>, &'static str)> {
     let of = |id: &str| commands::bindings(c).iter().find(|b| b.1 == id).map(|b| commands::chord_parts(b.0)).unwrap_or_default();
-    [("search", "Search apps, files and commands"), ("control", "Wi-Fi, sound, brightness and more"), ("power-menu", "Hull settings, and Quit Hull, which brings\nWindows' taskbar back")]
+    [("search", "Rechercher applis, fichiers et commandes"), ("control", "Wi-Fi, son, luminosité et plus"), ("power-menu", "Paramètres Hull et Quitter Hull pour\nretrouver la barre des tâches Windows")]
         .into_iter()
         .map(|(id, text)| (of(id), text))
         .filter(|l| !l.0.is_empty())
@@ -155,8 +155,8 @@ fn render(a: &mut App) {
         c.panel(M, M, W, h, draw::round::PANEL);
         let (x, r) = (M + PAD, M + W - PAD);
         c.keel(R::new(x, M + PAD, 40.0, 40.0), theme::icon());
-        c.text("Welcome to Hull", x + 54.0, M + PAD, W - 120.0, 24.0, &Text::new(17.0, theme::text()).w(600));
-        c.text("A few keys to know", x + 54.0, M + PAD + 22.0, W - 120.0, 18.0, &Text::new(12.5, theme::muted()));
+        c.text("Bienvenue dans Hull", x + 54.0, M + PAD, W - 120.0, 24.0, &Text::new(17.0, theme::text()).w(600));
+        c.text("Quelques raccourcis utiles", x + 54.0, M + PAD + 22.0, W - 120.0, 18.0, &Text::new(12.5, theme::muted()));
         let mut y = M + head;
         for (keys, text) in &rows {
             let mut kx = x;
@@ -192,14 +192,14 @@ fn render(a: &mut App) {
         if offer {
             y += 6.0;
             c.card(R::new(x, y, r - x, OFFER), round::CARD, false, 0.0);
-            let what = if n == 1 { "The app pinned to Windows' taskbar".to_string() } else { format!("The {n} apps pinned to Windows' taskbar") };
+            let what = if n == 1 { "L'appli épinglée à la barre Windows".to_string() } else { format!("Les {n} applis épinglées à la barre Windows") };
             c.text(&what, x + 14.0, y + IN, r - x - 24.0 - IN - 110.0, 34.0, &Text::new(13.0, theme::text()));
             let b = R::new(r - IN - 110.0, y + IN, 110.0, 34.0);
             if pinned {
                 c.icon(icon::CHECK, b.x + 22.0, b.cy(), 14.0, theme::accent(), 2.0);
-                c.text("On the dock", b.x + 34.0, b.y, b.w - 34.0, b.h, &Text::new(12.5, theme::muted()));
+                c.text("Sur le dock", b.x + 34.0, b.y, b.w - 34.0, b.h, &Text::new(12.5, theme::muted()));
             } else {
-                button(c, b, "Add to dock", Hit::Pin, false);
+                button(c, b, "Ajouter au dock", Hit::Pin, false);
                 hits.push((b, Hit::Pin));
             }
             y += OFFER;
@@ -207,8 +207,8 @@ fn render(a: &mut App) {
         y += 16.0;
         let done = R::new(r - 90.0, y, 90.0, 34.0);
         let set = R::new(done.x - 8.0 - 118.0, y, 118.0, 34.0);
-        button(c, set, "Hull settings", Hit::Settings, false);
-        button(c, done, "Got it", Hit::Done, true);
+        button(c, set, "Paramètres Hull", Hit::Settings, false);
+        button(c, done, "Compris", Hit::Done, true);
         hits.extend([(set, Hit::Settings), (done, Hit::Done)]);
     });
     w.hits = hits;

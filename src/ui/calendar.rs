@@ -438,7 +438,7 @@ fn render(a: &mut App) {
             hits.push((b, Hit::Add));
             let mut y = ay + 30.0;
             if listed.is_empty() {
-                cv.text("Nothing on", tx, y, W - PAD * 2.0, LINE, &Text::new(12.0, theme::muted()));
+                cv.text("Rien de prévu", tx, y, W - PAD * 2.0, LINE, &Text::new(12.0, theme::muted()));
                 y += LINE;
             }
             let more = listed.len().saturating_sub(MOST);

@@ -46,15 +46,15 @@ fn set(s: State) {
 /// What Settings says about updates: the title, the explanation and the button.
 pub fn row() -> (String, String, &'static str) {
     let me = env!("CARGO_PKG_VERSION");
-    let restarts = "Hull downloads it from GitHub, checks it and starts again: the dock and the bar are gone for a few seconds.";
+    let restarts = "Hull télécharge la mise à jour depuis GitHub, la vérifie et redémarre (le dock et la barre disparaissent quelques secondes).";
     match state() {
-        State::Unknown => (format!("Hull {me}"), "Asks GitHub whether there is a newer version.".into(), "Check"),
-        State::Checking => ("Checking for updates…".into(), String::new(), "Check"),
-        State::Latest => (format!("Hull {me} is the latest"), "Asks GitHub again.".into(), "Check"),
-        State::Available(v) => (format!("Hull {} is out", update::name(v)), format!("This is Hull {me}. {restarts}"), "Update"),
-        State::Installing(v) => (format!("Updating to Hull {}…", update::name(v)), restarts.into(), "Update"),
-        State::Failed(why, None) => ("Could not check for updates".into(), format!("{}.", capital(&why)), "Check"),
-        State::Failed(why, Some(v)) => (format!("Could not update to Hull {}", update::name(v)), format!("{}. This is still Hull {me}.", capital(&why)), "Update"),
+        State::Unknown => (format!("Hull {me}"), "Vérifie sur GitHub si une version plus récente existe.".into(), "Vérifier"),
+        State::Checking => ("Recherche de mises à jour…".into(), String::new(), "Vérifier"),
+        State::Latest => (format!("Hull {me} est à jour"), "Vérifier à nouveau sur GitHub.".into(), "Vérifier"),
+        State::Available(v) => (format!("Hull {} est disponible", update::name(v)), format!("Version actuelle : {me}. {restarts}"), "Mettre à jour"),
+        State::Installing(v) => (format!("Mise à jour vers Hull {}…", update::name(v)), restarts.into(), "Mettre à jour"),
+        State::Failed(why, None) => ("Impossible de vérifier les mises à jour".into(), format!("{}.", capital(&why)), "Vérifier"),
+        State::Failed(why, Some(v)) => (format!("Échec de la mise à jour vers Hull {}", update::name(v)), format!("{}. Version actuelle : {me}.", capital(&why)), "Mettre à jour"),
     }
 }
 

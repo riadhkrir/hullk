@@ -90,6 +90,10 @@ pub struct Config {
     pub bar_all_monitors: bool,
     /// How long the dock stays after the pointer leaves it, in ms.
     pub dock_hide_delay: u32,
+    /// Raw mouse push distance at the edge required to reveal a hidden dock (0 = instant on touch).
+    pub dock_push: u32,
+    /// Anchored Trash and Downloads stack island at the far right of the dock.
+    pub dock_extras: bool,
     /// Auto-hidden, the dock comes and goes at once: no slide, and no wait once the pointer has left it.
     pub dock_instant: bool,
     /// "small", "medium" or "large".
@@ -100,6 +104,8 @@ pub struct Config {
     // [topbar]
     pub bar_auto_hide: bool,
     pub bar_hide_delay: u32,
+    /// Raw mouse push distance at the edge required to reveal a hidden top bar (0 = instant on touch).
+    pub bar_push: u32,
     pub bar_instant: bool,
     /// Shown always, the top bar takes its strip of the screen; false: it floats over windows.
     pub bar_reserve: bool,
@@ -235,77 +241,77 @@ const fn swipe(key: &'static str, toml: &'static str, label: &'static str, finge
 }
 
 pub const SWIPES: [Swipe; 8] = [
-    swipe("three_left", "three_finger_left", "Three fingers left", 3, Dir::Left, "switch-windows"),
-    swipe("three_right", "three_finger_right", "Three fingers right", 3, Dir::Right, "switch-windows"),
-    swipe("three_up", "three_finger_up", "Three fingers up", 3, Dir::Up, "overview"),
-    swipe("three_down", "three_finger_down", "Three fingers down", 3, Dir::Down, "desktop"),
+    swipe("three_left", "three_finger_left", "Trois doigts à gauche", 3, Dir::Left, "switch-windows"),
+    swipe("three_right", "three_finger_right", "Trois doigts à droite", 3, Dir::Right, "switch-windows"),
+    swipe("three_up", "three_finger_up", "Trois doigts vers le haut", 3, Dir::Up, "overview"),
+    swipe("three_down", "three_finger_down", "Trois doigts vers le bas", 3, Dir::Down, "desktop"),
     // The desktops go with the fingers: to the left, and the one on the right comes.
-    swipe("four_left", "four_finger_left", "Four fingers left", 4, Dir::Left, "desktop-next"),
-    swipe("four_right", "four_finger_right", "Four fingers right", 4, Dir::Right, "desktop-previous"),
-    swipe("four_up", "four_finger_up", "Four fingers up", 4, Dir::Up, "overview"),
-    swipe("four_down", "four_finger_down", "Four fingers down", 4, Dir::Down, "desktop"),
+    swipe("four_left", "four_finger_left", "Quatre doigts à gauche", 4, Dir::Left, "desktop-next"),
+    swipe("four_right", "four_finger_right", "Quatre doigts à droite", 4, Dir::Right, "desktop-previous"),
+    swipe("four_up", "four_finger_up", "Quatre doigts vers le haut", 4, Dir::Up, "overview"),
+    swipe("four_down", "four_finger_down", "Quatre doigts vers le bas", 4, Dir::Down, "desktop"),
 ];
 
 /// What a trackpad gesture can do: id, label.
 pub const GESTURES: [(&str, &str); 15] = [
-    ("none", "Nothing"),
-    ("search", "Search"),
+    ("none", "Rien"),
+    ("search", "Rechercher"),
     ("notifications", "Notifications"),
-    ("control", "Control centre"),
-    ("calendar", "Calendar"),
-    ("overview", "Task View"),
-    ("desktop", "Desktop"),
-    ("switch-windows", "Switch windows"),
-    ("desktop-next", "Next desktop"),
-    ("desktop-previous", "Previous desktop"),
-    ("play", "Play or pause"),
-    ("next", "Next track"),
-    ("previous", "Previous track"),
-    ("volume-up", "Volume up"),
-    ("volume-down", "Volume down"),
+    ("control", "Centre de contrôle"),
+    ("calendar", "Calendrier"),
+    ("overview", "Vue des tâches"),
+    ("desktop", "Bureau"),
+    ("switch-windows", "Changer de fenêtre"),
+    ("desktop-next", "Bureau suivant"),
+    ("desktop-previous", "Bureau précédent"),
+    ("play", "Lecture / pause"),
+    ("next", "Piste suivante"),
+    ("previous", "Piste précédente"),
+    ("volume-up", "Monter le volume"),
+    ("volume-down", "Baisser le volume"),
 ];
 
 /// Everything the top bar and the dock can show. The last ones are the control centre's controls, dragged out of it.
 pub const BAR_ITEMS: [(&str, &str); 39] = [
-    ("desktops", "Desktops"),
-    ("app", "App in front"),
-    ("island", "Island (what goes on now)"),
-    ("clock", "Clock"),
-    ("search", "Search button"),
-    ("media", "Now playing"),
-    ("tray", "Tray icons"),
-    ("awake", "Keep-awake cup"),
-    ("status", "Control centre"),
+    ("desktops", "Bureaux"),
+    ("app", "Appli active"),
+    ("island", "Îlot (activité en cours)"),
+    ("clock", "Horloge"),
+    ("search", "Bouton recherche"),
+    ("media", "Lecture en cours"),
+    ("tray", "Icônes système"),
+    ("awake", "Rester éveillé"),
+    ("status", "Centre de contrôle"),
     ("bell", "Notifications"),
-    ("shelf", "Shelf"),
+    ("shelf", "Étagère"),
     ("wifi", "Wi-Fi"),
     ("bluetooth", "Bluetooth"),
-    ("airplane", "Airplane mode"),
-    ("dnd", "Do not disturb"),
-    ("dark", "Dark mode"),
-    ("nightlight", "Night light"),
+    ("airplane", "Mode avion"),
+    ("dnd", "Ne pas déranger"),
+    ("dark", "Mode sombre"),
+    ("nightlight", "Éclairage nocturne"),
     ("volume", "Volume"),
-    ("brightness", "Brightness"),
-    ("mic", "Microphone"),
-    ("mixer", "App volumes and output"),
-    ("project", "Project"),
-    ("cast", "Cast"),
-    ("keyboard", "Keyboard layout"),
-    ("hotspot", "Mobile hotspot"),
-    ("screenshot", "Screenshot"),
-    ("record", "Screen recording"),
-    ("color-picker", "Colour picker"),
-    ("lock", "Lock screen"),
-    ("cpu", "Processor"),
-    ("memory", "Memory"),
-    ("disk", "Disk space"),
-    ("network", "Network speed"),
-    ("weather", "Weather"),
-    ("timer", "Timer"),
-    ("event", "Next event"),
-    ("todo", "To-do list"),
-    ("in-use", "Microphone and camera in use"),
-    ("limits", "AI plan limits"),
+    ("brightness", "Luminosité"),
+    ("mic", "Micro"),
+    ("mixer", "Volumes applis et sortie"),
+    ("project", "Projeter"),
+    ("cast", "Diffuser"),
+    ("keyboard", "Disposition clavier"),
+    ("hotspot", "Point d'accès mobile"),
+    ("screenshot", "Capture d'écran"),
+    ("record", "Enregistrement écran"),
+    ("color-picker", "Pipette couleur"),
+    ("lock", "Verrouiller l'écran"),
+    ("cpu", "Processeur"),
+    ("memory", "Mémoire"),
+    ("disk", "Espace disque"),
+    ("network", "Vitesse réseau"),
+    ("weather", "Météo"),
+    ("timer", "Minuteur"),
+    ("event", "Prochain événement"),
+    ("todo", "Liste de tâches"),
+    ("in-use", "Micro et caméra actifs"),
+    ("limits", "Limites IA"),
 ];
 
 /// The sizes an item can have on the bar and the dock, the first being how it comes: small is its picture alone, medium adds the
@@ -361,13 +367,13 @@ pub fn sizes_of(item: &str) -> &'static [Size] {
 
 /// What the island can show beside the date and time: id, name, and what it is.
 pub const ISLAND_SHOWS: [(&str, &str, &str); 7] = [
-    ("timer", "A running timer", "What is left of it, beside the time. A click opens it."),
-    ("event", "The next event", "Today's or tomorrow's: when it begins, by the minute in the last hour."),
-    ("in-use", "Microphone and camera", "A dot while a program uses one of them. Rest on it to see which."),
-    ("media", "What is playing", "The title of it, beside the time."),
-    ("codes", "Sign-in codes", "A code that arrives in a notification waits in the island: a click copies it. It is found on this PC and written nowhere."),
-    ("shots", "Screenshots", "A screenshot waits under the island for a few seconds: drag it into any window, draw on it, or let it go."),
-    ("agents", "Coding agents", "When Claude Code or Codex is done or waits for you, once their hooks run hull agent (see the guide)."),
+    ("timer", "Minuteur actif", "Temps restant à côté de l'heure. Un clic l'ouvre."),
+    ("event", "Prochain événement", "Aujourd'hui ou demain : l'heure de début et le compte à rebours."),
+    ("in-use", "Micro et caméra", "Un point lorsqu'une appli les utilise. Survolez pour savoir laquelle."),
+    ("media", "Lecture en cours", "Le titre en cours à côté de l'heure."),
+    ("codes", "Codes de connexion", "Un code reçu en notification attend dans l'îlot : un clic le copie."),
+    ("shots", "Captures d'écran", "Une capture s'affiche brièvement sous l'îlot pour la glisser ou l'annoter."),
+    ("agents", "Agents de code", "Indique quand Claude Code ou Codex a terminé ou attend une réponse."),
 ];
 
 /// Search engines: id, name, and the address the words go behind.
@@ -573,12 +579,15 @@ impl Default for Config {
             dock_shelf_keep: false,
             bar_all_monitors: false,
             dock_hide_delay: 500,
+            dock_push: 120,
+            dock_extras: true,
             dock_instant: false,
             dock_size: "medium".into(),
             start_button: "windows".into(),
             start_image: String::new(),
             bar_auto_hide: false,
             bar_hide_delay: 500,
+            bar_push: 120,
             bar_instant: false,
             bar_reserve: true,
             bar_style: "islands".into(),
@@ -656,6 +665,8 @@ pub fn reset_page(c: &mut Config, page: &str) -> bool {
             c.dock_auto_hide = d.dock_auto_hide;
             c.dock_dodge = d.dock_dodge;
             c.dock_hide_delay = d.dock_hide_delay;
+            c.dock_push = d.dock_push;
+            c.dock_extras = d.dock_extras;
             c.dock_instant = d.dock_instant;
             c.dock_reserve = d.dock_reserve;
             c.dock_size = d.dock_size;
@@ -678,6 +689,7 @@ pub fn reset_page(c: &mut Config, page: &str) -> bool {
         "topbar" => {
             c.bar_auto_hide = d.bar_auto_hide;
             c.bar_hide_delay = d.bar_hide_delay;
+            c.bar_push = d.bar_push;
             c.bar_instant = d.bar_instant;
             c.bar_reserve = d.bar_reserve;
             c.bar_style = d.bar_style;
@@ -898,7 +910,7 @@ impl Config {
         o += "\n[limits]\n";
         o += &format!("emails = {}   # true: whole addresses, not only how they begin\nfolders = {}   # more accounts: other folders of Codex or Claude Code\noff = {}   # accounts taken away\n", b(self.limit_emails), l(&self.limit_folders), l(&self.limits_off));
         o += "\n[dock]\n";
-        o += &format!("auto_hide = {}\ndodge_windows = {}   # true: hides the dock when a window is maximized or touches it\nhide_delay = {}   # ms the dock stays after the pointer leaves\ninstant = {}   # true: it comes and goes at once, with no slide and no hide_delay\n", b(self.dock_auto_hide), b(self.dock_dodge), self.dock_hide_delay, b(self.dock_instant));
+        o += &format!("auto_hide = {}\ndodge_windows = {}   # true: masque le dock si une fenêtre est agrandie ou le touche\nhide_delay = {}   # ms avant de masquer le dock\npush_pressure = {}   # pression souris au bord pour réafficher (0 = immédiat)\nextras = {}   # Corbeille + Téléchargements ancrés à droite du dock\ninstant = {}   # true: sans animation ni délai\n", b(self.dock_auto_hide), b(self.dock_dodge), self.dock_hide_delay, self.dock_push, b(self.dock_extras), b(self.dock_instant));
         o += &format!("reserve = {}   # true: windows stop above the dock; false: it floats over them\n", b(self.dock_reserve));
         o += &format!("previews = {}   # a window's live picture above its tile, on hover\n", b(self.dock_previews));
         o += &format!("preview_minimized = {}   # true: minimized windows show their last picture too, here and in Alt+Tab\n", b(self.dock_preview_minimized));
@@ -916,7 +928,7 @@ impl Config {
         o += &format!("left = {}   # the top bar's items, beside the dock's apps\nright = {}\n", z(&self.dock_left), z(&self.dock_right));
         o += &format!("far_left = {}   # and at the far ends of its edge\nfar_right = {}\n", z(&self.dock_far_left), z(&self.dock_far_right));
         o += "\n[topbar]\n";
-        o += &format!("auto_hide = {}\nhide_delay = {}\ninstant = {}   # true: it comes and goes at once, with no slide and no hide_delay\n", b(self.bar_auto_hide), self.bar_hide_delay, b(self.bar_instant));
+        o += &format!("auto_hide = {}\nhide_delay = {}\npush_pressure = {}   # pression souris au bord pour réafficher (0 = immédiat)\ninstant = {}   # true: sans animation ni délai\n", b(self.bar_auto_hide), self.bar_hide_delay, self.bar_push, b(self.bar_instant));
         o += &format!("reserve = {}   # true: windows stop below the bar; false: it floats over them\n", b(self.bar_reserve));
         o += &format!("style = {}   # islands (each part floats), floating (one bar, clear of the edge), hanging (parts from the edge), bar (edge to edge), clear (no background)\nsize = {}   # small, medium, large\n", q(&self.bar_style), q(&self.bar_size));
         o += &format!("all_monitors = {}   # a top bar on every screen\nedge = {}   # top, bottom, left, right\n", b(self.bar_all_monitors), q(self.bar_edge.name()));
@@ -1115,6 +1127,8 @@ impl Config {
                 ("topbar", "style") if BAR_FORMS.iter().any(|f| f.0 == s) => c.bar_style = s,
                 ("topbar", "size") if ["small", "medium", "large"].contains(&s.as_str()) => c.bar_size = s,
                 ("dock", "hide_delay") => c.dock_hide_delay = ms(500),
+                ("dock", "push_pressure") => c.dock_push = v.parse::<u32>().unwrap_or(120).min(2000),
+                ("dock", "extras") => c.dock_extras = flag(),
                 ("dock", "instant") => c.dock_instant = flag(),
                 ("topbar", "instant") => c.bar_instant = flag(),
                 ("dock", "size") => c.dock_size = s,
@@ -1122,6 +1136,7 @@ impl Config {
                 ("dock", "start_image") => c.start_image = s,
                 ("topbar", "auto_hide") => c.bar_auto_hide = flag(),
                 ("topbar", "hide_delay") => c.bar_hide_delay = ms(500),
+                ("topbar", "push_pressure") => c.bar_push = v.parse::<u32>().unwrap_or(120).min(2000),
                 ("topbar", "left") => c.left = zone(arr()),
                 ("topbar", "center") => c.center = zone(arr()),
                 ("topbar", "right") => c.right = zone(arr()),

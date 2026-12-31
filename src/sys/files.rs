@@ -15,10 +15,11 @@ use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 use windows::Win32::System::Ole::{CF_DIB, CF_HDROP, CF_UNICODETEXT, DROPEFFECT, DROPEFFECT_COPY, DROPEFFECT_LINK, DROPEFFECT_MOVE, DROPEFFECT_NONE, OleFlushClipboard, OleGetClipboard, OleSetClipboard, ReleaseStgMedium};
 use windows::Win32::UI::Shell::Common::ITEMIDLIST;
 use windows::Win32::UI::Shell::{
-    BHID_DataObject, CFSTR_FILECONTENTS, CFSTR_FILEDESCRIPTORW, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT, DragQueryFileW, HDROP, ILFree, SHCreateDataObject, SHCreateShellItemArrayFromIDLists,
-    SHDoDragDrop, SHParseDisplayName,
+    BHID_DataObject, CFSTR_FILECONTENTS, CFSTR_FILEDESCRIPTORW, CFSTR_LOGICALPERFORMEDDROPEFFECT, CFSTR_PERFORMEDDROPEFFECT, DragQueryFileW, FOLDERID_Downloads, HDROP, ILFree, SHCreateDataObject, SHCreateShellItemArrayFromIDLists,
+    SHDoDragDrop, SHEmptyRecycleBinW, SHFILEOPSTRUCTW, SHFileOperationW, SHParseDisplayName, SHQUERYRBINFO, SHQueryRecycleBinW, ShellExecuteW,
 };
-use windows::core::{HSTRING, PCWSTR};
+use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+use windows::core::{HSTRING, PCWSTR, w};
 
 /// The most that is written for things that are no files yet. They are read while the drop waits, on the UI thread.
 const MOST: usize = 256 << 20;
@@ -400,6 +401,79 @@ pub fn paste() -> Taken {
 /// What to answer a program that drags something here, from what it allows: never "move", or it would delete its files. Pure.
 pub fn answer(allowed: DROPEFFECT) -> DROPEFFECT {
     [DROPEFFECT_COPY, DROPEFFECT_LINK].into_iter().find(|e| allowed.0 & e.0 != 0).unwrap_or(DROPEFFECT_NONE)
+}
+
+/// Number of items currently in the Windows Recycle Bin across all drives.
+pub fn recycle_count() -> i64 {
+    let mut info = SHQUERYRBINFO {
+        cbSize: std::mem::size_of::<SHQUERYRBINFO>() as u32,
+        ..Default::default()
+    };
+    if unsafe { SHQueryRecycleBinW(PCWSTR::null(), &mut info) }.is_ok() {
+        info.i64NumItems
+    } else {
+        0
+    }
+}
+
+/// Sends files/folders to the Windows Recycle Bin (undoable delete, never bypasses Recycle Bin).
+pub fn move_to_recycle(paths: &[String]) -> bool {
+    let mut wide: Vec<u16> = Vec::new();
+    for p in paths {
+        let trimmed = p.strip_prefix(r"\\?\").unwrap_or(p);
+        if trimmed.is_empty() {
+            continue;
+        }
+        wide.extend(trimmed.encode_utf16());
+        wide.push(0);
+    }
+    if wide.is_empty() {
+        return false;
+    }
+    wide.push(0);
+    const FO_DELETE: u32 = 0x0003;
+    const FOF_SILENT: u16 = 0x0004;
+    const FOF_NOCONFIRMATION: u16 = 0x0010;
+    const FOF_ALLOWUNDO: u16 = 0x0040;
+    const FOF_NOERRORUI: u16 = 0x0400;
+    let mut op = SHFILEOPSTRUCTW {
+        wFunc: FO_DELETE,
+        pFrom: PCWSTR(wide.as_ptr()),
+        fFlags: FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT,
+        ..Default::default()
+    };
+    unsafe { SHFileOperationW(&mut op) == 0 && !op.fAnyOperationsAborted.as_bool() }
+}
+
+/// Empties the Windows Recycle Bin without a confirmation popup.
+pub fn empty_recycle() -> bool {
+    const SHERB_NOCONFIRMATION: u32 = 0x0000_0001;
+    const SHERB_NOSOUND: u32 = 0x0000_0004;
+    unsafe { SHEmptyRecycleBinW(None, PCWSTR::null(), SHERB_NOCONFIRMATION | SHERB_NOSOUND) }.is_ok()
+}
+
+/// Opens the Windows Recycle Bin in Explorer.
+pub fn open_recycle() {
+    open_path("shell:RecycleBinFolder");
+}
+
+/// Returns the user's Downloads folder path (honours folder redirection).
+pub fn downloads_dir() -> Option<PathBuf> {
+    super::apps::known_folder(&FOLDERID_Downloads)
+}
+
+/// Opens the user's Downloads folder in Explorer.
+pub fn open_downloads() {
+    if let Some(dir) = downloads_dir() {
+        open_path(&dir.to_string_lossy());
+    }
+}
+
+/// Opens a file, folder or shell URI using the default Windows handler.
+pub fn open_path(target: &str) {
+    unsafe {
+        ShellExecuteW(None, w!("open"), &HSTRING::from(target), PCWSTR::null(), PCWSTR::null(), SW_SHOWNORMAL);
+    }
 }
 
 #[cfg(test)]

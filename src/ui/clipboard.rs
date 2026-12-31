@@ -396,7 +396,7 @@ fn put(e: &Entry, plain: bool, then: impl FnOnce() + Send + 'static) {
             then();
         } else {
             crate::log!("clipboard: could not put the entry on the clipboard");
-            super::island::hint(icon::WARN, "The clipboard is busy. Try again");
+            super::island::hint(icon::WARN, "Le presse-papiers est occupé. Réessayez");
         }
     };
     match &e.body {
@@ -416,7 +416,7 @@ fn put(e: &Entry, plain: bool, then: impl FnOnce() + Send + 'static) {
                 let made = store::png_of(&e).and_then(|png| image::decode(&png, 16_384).map(|i| (clip::dib_of(&i), png)));
                 super::ui_call(move || match made {
                     Some((dib, png)) => done(clip::write_picture(HWND(h as *mut _), &png, &dib)),
-                    None => super::island::hint(icon::WARN, "This picture could not be read"),
+                    None => super::island::hint(icon::WARN, "Impossible de lire cette image"),
                 });
             });
         }
@@ -439,7 +439,7 @@ pub fn paste_into(target: HWND, e: &Entry, plain: bool) {
 
 /// Puts an entry on the clipboard and leaves it there.
 pub fn copy(e: &Entry) {
-    let say = if e.body.text().is_some() { "Copied" } else { "Picture copied" };
+    let say = if e.body.text().is_some() { "Copié" } else { "Image copiée" };
     put(e, false, move || super::island::hint(icon::CLIPBOARD, say));
 }
 
@@ -691,7 +691,7 @@ fn render(a: &mut App) {
                 for (k, i) in view.iter().enumerate().filter(|_| on) {
                     let y = list.y + row_y(k, pins) - sc;
                     if pins > 0 && (k == 0 || k == pins) {
-                        cv.text(if k < pins { "Pinned" } else { "Recent" }, list.x + EDGE + 8.0, y - TITLE, 120.0, TITLE, &Text::new(11.5, theme::muted()).w(600));
+                        cv.text(if k < pins { "Épinglés" } else { "Récents" }, list.x + EDGE + 8.0, y - TITLE, 120.0, TITLE, &Text::new(11.5, theme::muted()).w(600));
                     }
                     if y + ROW > list.y && y < list.bottom() {
                         let e = &items[*i];
@@ -720,11 +720,11 @@ fn render(a: &mut App) {
                 }
                 None => {
                     let (say, more) = if !on {
-                        ("Clipboard history is off", "Turn it on in Settings, System.")
+                        ("Historique désactivé", "Activez-le dans Paramètres, Système.")
                     } else if items.is_empty() {
-                        ("Nothing copied yet", "Copy some text or a picture and it shows here.")
+                        ("Rien de copié", "Copiez du texte ou une image pour le retrouver ici.")
                     } else {
-                        ("Nothing found", "Try other words, or \"picture\" for pictures.")
+                        ("Aucun résultat", "Essayez d'autres mots, ou \"picture\" pour les images.")
                     };
                     cv.icon(icon::CLIPBOARD, side.cx(), side.cy() - 34.0, 28.0, theme::dim(), 1.4);
                     cv.text(say, side.x + 20.0, side.cy() - 6.0, side.w - 40.0, 22.0, &Text::new(14.0, theme::text_2()).w(500).center());
@@ -753,7 +753,7 @@ fn head(cv: &mut Canvas, w: f32, query: &str, caret: bool, can_clear: bool, hove
     let t = Text::new(15.0, theme::text());
     let (tx, tw) = (M + EDGE + 44.0, w - 150.0);
     if query.is_empty() {
-        cv.text("Search what you copied", tx + 5.0, M, tw, HEAD, &t.color(theme::dim()));
+        cv.text("Rechercher dans le presse-papiers", tx + 5.0, M, tw, HEAD, &t.color(theme::dim()));
     } else {
         cv.text(query, tx, M, tw, HEAD, &t);
     }
@@ -767,7 +767,7 @@ fn head(cv: &mut Canvas, w: f32, query: &str, caret: bool, can_clear: bool, hove
         if on {
             cv.rrect(r.x, r.y, r.w, r.h, round::ROW, theme::fill_hover());
         }
-        cv.text("Clear", r.x, r.y, r.w, r.h, &Text::new(12.5, if on { theme::text() } else { theme::muted() }).center().w(500));
+        cv.text("Effacer", r.x, r.y, r.w, r.h, &Text::new(12.5, if on { theme::text() } else { theme::muted() }).center().w(500));
         hits.push((r, Hit::Clear));
     }
 }
@@ -845,7 +845,7 @@ fn about(cv: &mut Canvas, r: R, e: &Entry, hover: Option<Hit>, hits: &mut Vec<(R
     let mut right = r.right() - 16.0;
     if k == Kind::Link {
         let b = R::new(r.right() - 88.0, r.bottom() - 36.0, 80.0, 28.0);
-        button(cv, "Open link", b, hover == Some(Hit::Link), false);
+        button(cv, "Ouvrir le lien", b, hover == Some(Hit::Link), false);
         hits.push((b, Hit::Link));
         right = b.x - 10.0;
     }
@@ -857,13 +857,13 @@ fn foot(cv: &mut Canvas, h: f32, e: Option<&Entry>) {
     let y = M + h - FOOT;
     let mut keys = Vec::new();
     if let Some(e) = e {
-        keys.push(("↵", "Paste"));
+        keys.push(("↵", "Coller"));
         if e.body.is_rich() {
-            keys.push(("Shift ↵", "Paste as plain text"));
+            keys.push(("Shift ↵", "Texte brut"));
         }
-        keys.extend([("Ctrl C", "Copy"), ("Ctrl P", if e.pinned { "Unpin" } else { "Pin" }), ("Del", "Delete")]);
+        keys.extend([("Ctrl C", "Copier"), ("Ctrl P", if e.pinned { "Désépingler" } else { "Épingler" }), ("Suppr", "Supprimer")]);
     }
-    keys.push(("Esc", "Close"));
+    keys.push(("Esc", "Fermer"));
     super::launcher::keys_row(cv, M + EDGE + 8.0, y, &keys);
 }
 
@@ -873,12 +873,12 @@ fn words(ask: Ask, items: &[Entry]) -> (String, &'static str, &'static str) {
     match ask {
         Ask::Delete(id) => {
             let pinned = items.iter().any(|e| e.id == id && e.pinned);
-            (format!("Delete this {}entry?", if pinned { "pinned " } else { "" }), "It cannot be brought back.", "Delete")
+            (format!("Supprimer cet élément{} ?", if pinned { " épinglé" } else { "" }), "Cette action est irréversible.", "Supprimer")
         }
         Ask::Clear => {
             let n = items.len() - pins;
-            let title = if n == 1 { "Delete 1 entry?".into() } else { format!("Delete {} entries?", look::thousands(n)) };
-            (title, if pins > 0 { "Pinned ones stay. The rest cannot be brought back." } else { "They cannot be brought back." }, "Delete all")
+            let title = if n == 1 { "Supprimer 1 élément ?".into() } else { format!("Supprimer {} éléments ?", look::thousands(n)) };
+            (title, if pins > 0 { "Les épinglés sont conservés. Le reste sera perdu." } else { "Cette action est irréversible." }, "Tout supprimer")
         }
     }
 }
@@ -894,7 +894,7 @@ fn question(cv: &mut Canvas, w: f32, h: f32, ask: Ask, items: &[Entry], hover: O
     cv.text(say, r.x + 20.0, r.y + 44.0, r.w - 40.0, 22.0, &Text::new(12.5, theme::muted()));
     let bw = (r.w - 48.0) / 2.0;
     let (no, go) = (R::new(r.x + 20.0, r.bottom() - 54.0, bw, 34.0), R::new(r.x + 28.0 + bw, r.bottom() - 54.0, bw, 34.0));
-    button(cv, "Cancel", no, hover == Some(Hit::No), false);
+    button(cv, "Annuler", no, hover == Some(Hit::No), false);
     button(cv, yes, go, hover == Some(Hit::Yes), true);
     hits.push((no, Hit::No));
     hits.push((go, Hit::Yes));

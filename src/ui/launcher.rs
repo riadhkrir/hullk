@@ -72,15 +72,15 @@ enum Mode {
 
 /// The prefixes: character, mode, name, what it finds, icon.
 const PREFIXES: [(char, Mode, &str, &str, &str); 9] = [
-    ('>', Mode::Commands, "Commands", "Anything Hull can do, with its shortcut", icon::SLIDERS),
-    ('=', Mode::Calc, "Calculate", "12.5 * 4, 20% of 80, sqrt(2). Enter copies it", icon::PLUS),
-    ('/', Mode::Files, "Files", "Only files, no apps", icon::FOLDER),
-    ('@', Mode::Windows, "Open windows", "Go to a window", icon::WINDOW),
-    (',', Mode::Settings, "Settings", "A page of Windows' settings, or of Hull's", icon::SETTINGS),
-    (';', Mode::Clipboard, "Clipboard", "Paste a text or picture you copied", icon::CLIPBOARD),
-    ('#', Mode::Themes, "Themes", "Change how Hull looks", icon::CONTRAST),
-    ('+', Mode::Add, "Add", "Something to do, or: dentist tomorrow 15:00", icon::TODO),
-    ('?', Mode::Help, "Help", "This list", icon::SEARCH),
+    ('>', Mode::Commands, "Commandes", "Toutes les actions Hull et leurs raccourcis", icon::SLIDERS),
+    ('=', Mode::Calc, "Calculer", "12.5 * 4, 20% de 80, sqrt(2). Entrée copie", icon::PLUS),
+    ('/', Mode::Files, "Fichiers", "Uniquement les fichiers", icon::FOLDER),
+    ('@', Mode::Windows, "Fenêtres ouvertes", "Aller à une fenêtre", icon::WINDOW),
+    (',', Mode::Settings, "Paramètres", "Une page des paramètres Windows ou Hull", icon::SETTINGS),
+    (';', Mode::Clipboard, "Presse-papiers", "Coller un texte ou une image copié", icon::CLIPBOARD),
+    ('#', Mode::Themes, "Thèmes", "Changer l'apparence de Hull", icon::CONTRAST),
+    ('+', Mode::Add, "Ajouter", "Une tâche ou : dentiste demain 15:00", icon::TODO),
+    ('?', Mode::Help, "Aide", "Cette liste", icon::SEARCH),
 ];
 
 /// The mode a query is in, and the text to look for. Pure.
@@ -94,52 +94,52 @@ fn split(q: &str) -> (Mode, &str) {
 
 /// Windows' settings pages: name, address, other words people type.
 const PAGES: [(&str, &str, &str); 46] = [
-    ("Display", "ms-settings:display", "screen resolution scale brightness monitor"),
-    ("Night light", "ms-settings:nightlight", "blue"),
-    ("Sound", "ms-settings:sound", "volume audio output input microphone"),
-    ("App volume and device preferences", "ms-settings:apps-volume", "mixer"),
+    ("Affichage", "ms-settings:display", "screen resolution scale brightness monitor"),
+    ("Éclairage nocturne", "ms-settings:nightlight", "blue"),
+    ("Son", "ms-settings:sound", "volume audio output input microphone"),
+    ("Volumes des applis et périphériques", "ms-settings:apps-volume", "mixer"),
     ("Notifications", "ms-settings:notifications", "focus banners"),
-    ("Power & battery", "ms-settings:powersleep", "sleep energy screen off"),
-    ("Storage", "ms-settings:storagesense", "disk space clean"),
-    ("Multitasking", "ms-settings:multitasking", "snap desktops"),
-    ("Projecting to this PC", "ms-settings:project", "miracast"),
-    ("Clipboard", "ms-settings:clipboard", "history sync"),
-    ("Remote Desktop", "ms-settings:remotedesktop", "rdp"),
-    ("About this PC", "ms-settings:about", "system name version specs"),
+    ("Alimentation et batterie", "ms-settings:powersleep", "sleep energy screen off"),
+    ("Stockage", "ms-settings:storagesense", "disk space clean"),
+    ("Multitâche", "ms-settings:multitasking", "snap desktops"),
+    ("Projeter sur ce PC", "ms-settings:project", "miracast"),
+    ("Presse-papiers", "ms-settings:clipboard", "history sync"),
+    ("Bureau à distance", "ms-settings:remotedesktop", "rdp"),
+    ("À propos de ce PC", "ms-settings:about", "system name version specs"),
     ("Bluetooth & devices", "ms-settings:bluetooth", "pair"),
     ("Printers & scanners", "ms-settings:printers", "print"),
-    ("Mouse", "ms-settings:mousetouchpad", "pointer speed"),
-    ("Touchpad", "ms-settings:devices-touchpad", "trackpad gestures"),
-    ("Typing", "ms-settings:typing", "keyboard autocorrect"),
+    ("Souris", "ms-settings:mousetouchpad", "pointer speed"),
+    ("Pavé tactile", "ms-settings:devices-touchpad", "trackpad gestures"),
+    ("Saisie", "ms-settings:typing", "keyboard autocorrect"),
     ("USB", "ms-settings:usb", ""),
     ("Wi-Fi", "ms-settings:network-wifi", "wireless internet"),
     ("Ethernet", "ms-settings:network-ethernet", "cable internet"),
     ("VPN", "ms-settings:network-vpn", ""),
-    ("Mobile hotspot", "ms-settings:network-mobilehotspot", "share tether"),
-    ("Airplane mode", "ms-settings:network-airplanemode", ""),
+    ("Point d'accès mobile", "ms-settings:network-mobilehotspot", "share tether"),
+    ("Mode avion", "ms-settings:network-airplanemode", ""),
     ("Proxy", "ms-settings:network-proxy", ""),
-    ("Background", "ms-settings:personalization-background", "wallpaper"),
-    ("Colours", "ms-settings:colors", "dark light accent colors"),
-    ("Lock screen", "ms-settings:lockscreen", ""),
-    ("Fonts", "ms-settings:fonts", ""),
-    ("Taskbar", "ms-settings:taskbar", ""),
-    ("Installed apps", "ms-settings:appsfeatures", "uninstall programs remove"),
-    ("Default apps", "ms-settings:defaultapps", "browser file types"),
-    ("Startup apps", "ms-settings:startupapps", "sign-in"),
-    ("Optional features", "ms-settings:optionalfeatures", ""),
-    ("Your info", "ms-settings:yourinfo", "account picture"),
-    ("Sign-in options", "ms-settings:signinoptions", "password pin hello fingerprint"),
-    ("Accounts", "ms-settings:emailandaccounts", "email"),
+    ("Arrière-plan", "ms-settings:personalization-background", "wallpaper"),
+    ("Couleurs", "ms-settings:colors", "dark light accent colors"),
+    ("Écran de verrouillage", "ms-settings:lockscreen", ""),
+    ("Polices", "ms-settings:fonts", ""),
+    ("Barre des tâches", "ms-settings:taskbar", ""),
+    ("Applications installées", "ms-settings:appsfeatures", "uninstall programs remove"),
+    ("Applications par défaut", "ms-settings:defaultapps", "browser file types"),
+    ("Applications au démarrage", "ms-settings:startupapps", "sign-in"),
+    ("Fonctionnalités facultatives", "ms-settings:optionalfeatures", ""),
+    ("Vos informations", "ms-settings:yourinfo", "account picture"),
+    ("Options de connexion", "ms-settings:signinoptions", "password pin hello fingerprint"),
+    ("Comptes", "ms-settings:emailandaccounts", "email"),
     ("Date & time", "ms-settings:dateandtime", "clock zone"),
     ("Language & region", "ms-settings:regionlanguage", "keyboard layout"),
-    ("Game Mode", "ms-settings:gaming-gamemode", "xbox"),
-    ("Accessibility", "ms-settings:easeofaccess", "ease"),
-    ("Magnifier", "ms-settings:easeofaccess-magnifier", "zoom"),
-    ("Location", "ms-settings:privacy-location", "privacy"),
-    ("Camera privacy", "ms-settings:privacy-webcam", ""),
-    ("Microphone privacy", "ms-settings:privacy-microphone", ""),
+    ("Mode Jeu", "ms-settings:gaming-gamemode", "xbox"),
+    ("Accessibilité", "ms-settings:easeofaccess", "ease"),
+    ("Loupe", "ms-settings:easeofaccess-magnifier", "zoom"),
+    ("Localisation", "ms-settings:privacy-location", "privacy"),
+    ("Confidentialité caméra", "ms-settings:privacy-webcam", ""),
+    ("Confidentialité micro", "ms-settings:privacy-microphone", ""),
     ("Windows Update", "ms-settings:windowsupdate", "updates"),
-    ("Troubleshoot", "ms-settings:troubleshoot", "fix"),
+    ("Résolution des problèmes", "ms-settings:troubleshoot", "fix"),
 ];
 
 #[derive(Clone, Debug)]
@@ -671,22 +671,22 @@ fn menu_for(i: usize, at: (i32, i32)) {
     };
     let pinned = pin.as_ref().is_some_and(|p| config::get().dock_pinned.iter().any(|x| x.eq_ignore_ascii_case(p)));
     let path = program.map(|p| (p.0, p.1));
-    let mut v = vec![Row::item(1, icon::PLUS, "Open")];
+    let mut v = vec![Row::item(1, icon::PLUS, "Ouvrir")];
     if runs {
-        v.push(Row::item(2, icon::SHIELD, "Run as administrator"));
+        v.push(Row::item(2, icon::SHIELD, "Exécuter en administrateur"));
     }
     if pin.is_some() {
-        v.push(Row::item(3, if pinned { icon::UNPIN } else { icon::PIN }, if pinned { "Unpin from dock" } else { "Pin to dock" }));
+        v.push(Row::item(3, if pinned { icon::UNPIN } else { icon::PIN }, if pinned { "Désépingler du dock" } else { "Épingler au dock" }));
     }
     if path.is_some() {
-        v.push(Row::item(4, icon::FOLDER, "Show in folder"));
-        v.push(Row::item(5, icon::CLIPBOARD, "Copy its path"));
+        v.push(Row::item(4, icon::FOLDER, "Afficher dans le dossier"));
+        v.push(Row::item(5, icon::CLIPBOARD, "Copier le chemin"));
     }
     if e.is_app {
         v.push(Row::Sep);
-        v.push(Row::item(6, icon::TRASH, "Uninstall"));
+        v.push(Row::item(6, icon::TRASH, "Désinstaller"));
     }
-    let head = (e.name.clone(), if e.is_app { "App".to_string() } else { folder_of(&e) }, Some(Mark::Icon(if e.is_app { icon::WINDOW } else { icon::FOLDER })));
+    let head = (e.name.clone(), if e.is_app { "Appli".to_string() } else { folder_of(&e) }, Some(Mark::Icon(if e.is_app { icon::WINDOW } else { icon::FOLDER })));
     menu::open(head, v, At::Point(at.0, at.1), move |pick| {
         if pick != 3 {
             close();
@@ -705,7 +705,7 @@ fn menu_for(i: usize, at: (i32, i32)) {
             (5, Some((p, _))) => {
                 let h = with_app(|a| a.launcher.hwnd).unwrap_or_default();
                 if crate::sys::clip::write(h, &p) {
-                    super::island::hint(icon::CLIPBOARD, "Path copied");
+                    super::island::hint(icon::CLIPBOARD, "Chemin copié");
                 }
             }
             (6, _) => uninstall(e, at),
@@ -725,8 +725,8 @@ fn uninstall(e: Entry, at: (i32, i32)) {
         let found = crate::sys::uninstall::of(&e);
         super::ui_call(move || {
             let Some(i) = found else { return super::opening::uri("ms-settings:appsfeatures") };
-            let rows = vec![Row::item(1, icon::TRASH, "Uninstall it"), Row::item(2, icon::CLOSE, "Keep it")];
-            menu::open((format!("Uninstall {}?", i.name), "Its own uninstaller opens".into(), Some(Mark::Icon(icon::TRASH))), rows, At::Point(at.0, at.1), move |pick| {
+            let rows = vec![Row::item(1, icon::TRASH, "Désinstaller"), Row::item(2, icon::CLOSE, "Conserver")];
+            menu::open((format!("Désinstaller {} ?", i.name), "Son programme de désinstallation va s'ouvrir".into(), Some(Mark::Icon(icon::TRASH))), rows, At::Point(at.0, at.1), move |pick| {
                 if pick == 1 {
                     super::opening::start("the uninstaller", Default::default(), move || crate::sys::uninstall::run(&i));
                 }
@@ -786,7 +786,7 @@ fn start_selected(shift: bool) {
         Some(Item::Entry(e)) => super::opening::entry(e),
         Some(Item::Cmd(c)) => {
             // As from the window that was in front: snapping and closing act on it.
-            if matches!(c.group, "Windows" | "Capture") && !before.is_invalid() {
+            if matches!(c.group, "Fenêtres" | "Capture") && !before.is_invalid() {
                 crate::sys::tasks::activate(before);
                 commands::run_on(c.id, before);
             } else {
@@ -810,7 +810,7 @@ fn start_selected(shift: bool) {
         Some(Item::Web(_, to)) => super::opening::uri(to),
         Some(Item::Todo(t)) => {
             super::extras::todo_add(&t);
-            super::island::hint(icon::TODO, "Added to your list");
+            super::island::hint(icon::TODO, "Ajouté à votre liste");
         }
         Some(Item::Event(s, at)) => {
             super::extras::event_add(&s);
@@ -956,7 +956,7 @@ fn paint(a: &mut App, part: Option<R>) {
         let room = panel.right() - EDGE - 10.0 - cw - 12.0 - tx;
         if query.is_empty() {
             // The caret stands before the placeholder, not on its first letter.
-            c.text("Search apps, files and commands", tx + 5.0, M, panel.w - 175.0, INPUT_H, &t.color(theme::dim()));
+            c.text("Rechercher applis, fichiers et commandes", tx + 5.0, M, panel.w - 175.0, INPUT_H, &t.color(theme::dim()));
         } else {
             c.text(&query, tx, M, room, INPUT_H, &t);
         }
@@ -993,13 +993,13 @@ fn paint(a: &mut App, part: Option<R>) {
         let mut y = list.y - frac;
         if results.is_empty() {
             let msg = match mode {
-                Mode::Calc => "Type a sum",
-                Mode::Add => "Type what there is to do, with a day or a time if it has one",
+                Mode::Calc => "Saisissez un calcul",
+                Mode::Add => "Écrivez une tâche, avec une date ou heure si besoin",
                 Mode::Clipboard if !cfg.clipboard_history => "Clipboard history is off (Settings › Search and tools)",
-                Mode::Clipboard if query.trim().chars().count() > 1 => "Nothing found",
-                Mode::Clipboard => "Nothing copied yet",
+                Mode::Clipboard if query.trim().chars().count() > 1 => "Aucun résultat",
+                Mode::Clipboard => "Rien de copié pour l'instant",
                 _ if indexing => "Indexing apps and files…",
-                _ => "No results",
+                _ => "Aucun résultat",
             };
             c.veiled(under, |c| c.text(msg, panel.x, list.y, panel.w, ROW, &Text::new(13.0, theme::muted()).center()));
         }
@@ -1028,42 +1028,42 @@ fn paint(a: &mut App, part: Option<R>) {
                 let (kind, sub) = match item {
                     Item::Entry(e) => {
                         picture(c, ib, picture_of(item), &e.name);
-                        (if e.is_app { "App" } else { "File" }, if e.is_app { String::new() } else { folder_of(e) })
+                        (if e.is_app { "Appli" } else { "Fichier" }, if e.is_app { String::new() } else { folder_of(e) })
                     }
                     Item::Cmd(cmd) if on && asked => {
                         glyph(c, ib, cmd.icon);
-                        ("Command", commands::asks_first(cmd.id, before).unwrap_or_default().replacen("Again", "Press Enter again", 1))
+                        ("Commande", commands::asks_first(cmd.id, before).unwrap_or_default().replacen("Appuyez encore", "Appuyez sur Entrée", 1))
                     }
                     Item::Cmd(cmd) => {
                         glyph(c, ib, cmd.icon);
-                        ("Command", if mode == Mode::Commands { cmd.group.to_string() } else { String::new() })
+                        ("Commande", if mode == Mode::Commands { cmd.group.to_string() } else { String::new() })
                     }
                     Item::Eject(..) => {
                         glyph(c, ib, icon::USB);
-                        ("Eject", "So that it can be unplugged".into())
+                        ("Éjecter", "Retirer en toute sécurité".into())
                     }
                     Item::Calc(_) => {
                         glyph(c, ib, icon::PLUS);
-                        ("Copy", split(&query).1.to_string())
+                        ("Copier", split(&query).1.to_string())
                     }
                     Item::Clip(e, _) => {
                         clipboard::tile(c, ib, e);
-                        (if e.pinned { "Pinned" } else { "Paste" }, String::new())
+                        (if e.pinned { "Épinglé" } else { "Coller" }, String::new())
                     }
                     Item::Page(..) => {
                         glyph(c, ib, icon::SETTINGS);
-                        ("Settings", String::new())
+                        ("Paramètres", String::new())
                     }
                     Item::Window(_, title, _) => {
                         picture(c, ib, picture_of(item), title);
-                        ("Window", String::new())
+                        ("Fenêtre", String::new())
                     }
                     Item::Theme(t) => {
                         let l = &looks::LOOKS[*t];
                         let (bg, _, ac) = looks::colours(l);
                         super::picker::swatch(c, ib, round::CHIP, bg);
                         c.circle(ib.cx(), ib.cy(), 5.0, draw::hex(ac, 1.0));
-                        ("Theme", l.about.to_string())
+                        ("Thème", l.about.to_string())
                     }
                     Item::Web(_, to) => {
                         glyph(c, ib, icon::GLOBE);
@@ -1072,19 +1072,19 @@ fn paint(a: &mut App, part: Option<R>) {
                     }
                     Item::Todo(_) => {
                         glyph(c, ib, icon::TODO);
-                        ("Add", "To your to-do list".into())
+                        ("Ajouter", "À votre liste de tâches".into())
                     }
                     Item::Event(_, at) => {
                         glyph(c, ib, icon::CALENDAR);
-                        ("Add", at.clone())
+                        ("Ajouter", at.clone())
                     }
                     Item::Timer(..) => {
                         glyph(c, ib, icon::TIMER);
-                        ("Start", String::new())
+                        ("Démarrer", String::new())
                     }
                     Item::Place(..) => {
                         glyph(c, ib, icon::CLOUD_SUN);
-                        ("Weather", "The town's name goes to open-meteo.com".into())
+                        ("Météo", "Le nom de la ville est envoyé à open-meteo.com".into())
                     }
                     Item::Prefix(p) => {
                         glyph(c, ib, PREFIXES[*p].4);
@@ -1133,11 +1133,11 @@ fn paint(a: &mut App, part: Option<R>) {
         // Footer: the keys.
         let fy = M + h - FOOT;
         let keys: &[(&str, &str)] = match mode {
-            Mode::Clipboard if rich => &[("↵", "Paste"), ("Shift ↵", "Paste as plain text"), ("Ctrl C", "Copy"), ("Esc", "Close")],
-            Mode::Clipboard if n > 0 => &[("↑↓", "Move"), ("↵", "Paste"), ("Ctrl C", "Copy"), ("Esc", "Close")],
-            Mode::Add => &[("↵", "Add"), ("Esc", "Close")],
-            _ if entry => &[("↑↓", "Move"), ("↵", "Open"), ("Shift F10", "More"), ("Esc", "Close"), ("?", "Prefixes")],
-            _ => &[("↑↓", "Move"), ("↵", "Open"), ("Esc", "Close"), ("?", "Prefixes")],
+            Mode::Clipboard if rich => &[("↵", "Coller"), ("Shift ↵", "Texte brut"), ("Ctrl C", "Copier"), ("Esc", "Fermer")],
+            Mode::Clipboard if n > 0 => &[("↑↓", "Déplacer"), ("↵", "Coller"), ("Ctrl C", "Copier"), ("Esc", "Fermer")],
+            Mode::Add => &[("↵", "Ajouter"), ("Esc", "Fermer")],
+            _ if entry => &[("↑↓", "Déplacer"), ("↵", "Ouvrir"), ("Shift F10", "Plus"), ("Esc", "Fermer"), ("?", "Préfixes")],
+            _ => &[("↑↓", "Déplacer"), ("↵", "Ouvrir"), ("Esc", "Fermer"), ("?", "Préfixes")],
         };
         c.push_clip(R::new(panel.x, M + INPUT_H, panel.w, h - INPUT_H));
         c.veiled(under, |c| keys_row(c, panel.x + EDGE + 8.0, fy, keys));

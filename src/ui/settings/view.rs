@@ -259,7 +259,7 @@ impl Page<'_> {
         }
         c.field(r, self.hot(Ctl::Search), typing);
         c.icon(icon::SEARCH, r.x + 17.0, r.cy(), 14.0, theme::muted(), 1.7);
-        self.field_text(c, R::new(r.x + 32.0, r.y, r.w - 60.0, r.h), &value, "Search settings", typing, false);
+        self.field_text(c, R::new(r.x + 32.0, r.y, r.w - 60.0, r.h), &value, "Rechercher un réglage", typing, false);
         self.add(r, Ctl::Search);
         let finding = !self.s.query.trim().is_empty();
         let mut y = 0.0;
@@ -312,7 +312,7 @@ impl Page<'_> {
             quiet(self, "Reset page", icon::RESET, Ctl::ResetPage);
         }
         self.add(cr, Ctl::Close);
-        let title = if finding { "Search" } else { PAGES[self.s.page].1 };
+        let title = if finding { "Recherche" } else { PAGES[self.s.page].1 };
         c.text(title, self.cx, M + 14.0, (right - self.cx - 8.0).max(40.0), 30.0, &Text::new(20.0, theme::text()).w(600));
     }
 
@@ -320,9 +320,9 @@ impl Page<'_> {
     fn foot(&mut self, c: &mut Canvas, r: R) {
         let r = self.wide(r.y + 2.0, r.h - 16.0);
         c.card(r, round::CARD, false, 1.0);
-        let bw = button_width("Restart now");
-        c.text("Restart Hull to apply your changes.", self.cx, r.y, r.w - bw - PAD * 3.0, r.h, &Text::new(13.0, theme::text()));
-        self.button(c, R::new(r.right() - 6.0 - bw, r.cy() - 15.0, bw, 30.0), "Restart now", Ctl::Restart, true);
+        let bw = button_width("Redémarrer");
+        c.text("Redémarrez Hull pour appliquer les changements.", self.cx, r.y, r.w - bw - PAD * 3.0, r.h, &Text::new(13.0, theme::text()));
+        self.button(c, R::new(r.right() - 6.0 - bw, r.cy() - 15.0, bw, 30.0), "Redémarrer", Ctl::Restart, true);
     }
 
     /// The ring around the control that has the keyboard.
@@ -438,7 +438,7 @@ impl Page<'_> {
         let last = at.last().copied().unwrap_or(R::new(all.x - 6.0, y, 0.0, H));
         let mut bottom = last.bottom();
         if rest > 0 || (most.is_none() && self.s.more && !after) {
-            let label = if rest > 0 { format!("{rest} more") } else { "Show fewer".into() };
+            let label = if rest > 0 { format!("{rest} de plus") } else { "Afficher moins".into() };
             let w = wide(&label) - 14.0;
             let mut r = R::new(last.right() + 6.0, last.y, w, H);
             if r.right() > all.right() {
@@ -519,7 +519,7 @@ impl Page<'_> {
                 Row::Account(i) => match self.s.accounts.get(*i) {
                     Some(a) => {
                         let sub = if a.plan.is_empty() { a.said() } else { format!("{}: {}", a.plan, a.said()) };
-                        self.account(c, y, &a.name, &a.title(self.cfg.limit_emails), &sub, &[("Remove", Ctl::Forget(*i))])
+                        self.account(c, y, &a.name, &a.title(self.cfg.limit_emails), &sub, &[("Retirer", Ctl::Forget(*i))])
                     }
                     None => y,
                 },
@@ -716,7 +716,7 @@ impl Page<'_> {
         if self.hot(ctl) {
             let t = Text::new(12.0, theme::text()).w(500);
             c.icon(icon::RESET, r.cx(), r.cy(), 12.0, theme::text(), 1.8);
-            c.text("Reset", r.right(), r.y, 60.0, r.h, &t);
+            c.text("Réinit.", r.right(), r.y, 60.0, r.h, &t);
         } else {
             c.knob(r.cx(), r.cy(), 3.0, theme::accent().lerp(theme::text(), 0.2), None);
         }
@@ -749,7 +749,7 @@ impl Page<'_> {
                 }
                 let size = if self.hot(ctl) || self.down(ctl) { 9.0 } else { 8.0 };
                 c.handle(t.x + t.w * k, cy, size, theme::text(), None);
-                let label = if v == 0 { "Off".to_string() } else { format!("{v}%") };
+                let label = if v == 0 { "Non".to_string() } else { format!("{v}%") };
                 c.text(&label, r.x, t.y, 38.0, t.h, &Text::new(12.0, theme::muted()).num().right());
                 self.add(t, ctl);
             }
@@ -759,7 +759,7 @@ impl Page<'_> {
                 c.card(r, round::ROW, self.hot(ctl) || open, 0.0);
                 c.rrect(r.x + 8.0, cy - 9.0, 18.0, 18.0, 5.0, hex(model::colour_value(cfg, key), 1.0));
                 if key == "icon_color" && cfg.icon_color.is_none() {
-                    c.text("The accent", r.x + 36.0, r.y, r.w - 60.0, r.h, &Text::new(12.5, theme::text()));
+                    c.text("Accent", r.x + 36.0, r.y, r.w - 60.0, r.h, &Text::new(12.5, theme::text()));
                 } else {
                     c.text(&model::field_value(cfg, key), r.x + 36.0, r.y, r.w - 60.0, r.h, &Text::new(12.5, theme::text()).mono());
                 }
@@ -780,7 +780,7 @@ impl Page<'_> {
                 let ctl = Ctl::Pick(key);
                 c.card(r, round::ROW, self.hot(ctl), 0.0);
                 let id = model::pick_value(cfg, key);
-                c.text(GESTURES.iter().find(|g| g.0 == id).map(|g| g.1).unwrap_or("Nothing"), r.x + 14.0, r.y, r.w - 40.0, r.h, &chip_text());
+                c.text(GESTURES.iter().find(|g| g.0 == id).map(|g| g.1).unwrap_or("Rien"), r.x + 14.0, r.y, r.w - 40.0, r.h, &chip_text());
                 self.chevron(c, r, false);
                 self.add(r, ctl);
             }
@@ -801,7 +801,7 @@ impl Page<'_> {
                 let sel = if cfg.tray_show.contains(p) { 1 } else if cfg.tray_hide.contains(p) { 2 } else { 0 };
                 self.segmented(c, r.x, cy, &TRAY_OPTS, sel, |j| Ctl::Tray(i, j));
             }
-            Kind::Pin(i) => self.button(c, r, "Unpin", Ctl::Unpin(*i), false),
+            Kind::Pin(i) => self.button(c, r, "Désépingler", Ctl::Unpin(*i), false),
             Kind::Size => {
                 let sel = crate::ui::config::sizes_offered(key).iter().position(|x| *x == cfg.item_size(key)).unwrap_or(0);
                 self.segmented(c, r.x, cy, &model::size_names(self.cfg, key), sel, |j| Ctl::ItemSize(key, j));
@@ -813,7 +813,7 @@ impl Page<'_> {
                 self.field_text(c, R::new(r.x + 12.0, r.y, r.w - 20.0, r.h), &typed.unwrap_or_else(|| model::field_value(cfg, key)), empty, typing, false);
                 self.add(r, Ctl::Field(key));
             }
-            Kind::Calendar(i) => self.button(c, r, "Remove", Ctl::Uncalendar(*i), false),
+            Kind::Calendar(i) => self.button(c, r, "Retirer", Ctl::Uncalendar(*i), false),
         }
     }
 
@@ -883,7 +883,7 @@ impl Page<'_> {
             for (j, p) in super::presets(key).into_iter().enumerate() {
                 let ctl = Ctl::Preset(key, j);
                 let col = hex(p.unwrap_or(self.cfg.accent), 1.0);
-                let pw = if p.is_none() { draw::measure("The accent", &chip_text()) + 24.0 } else { 28.0 };
+                let pw = if p.is_none() { draw::measure("Accent", &chip_text()) + 24.0 } else { 28.0 };
                 if px + pw > x + w && px > x {
                     (px, py) = (x, py + 34.0);
                 }
@@ -897,7 +897,7 @@ impl Page<'_> {
                     c.rrect(r.x, r.y, r.w, r.h, 8.0, theme::text().alpha(0.2));
                 }
                 if p.is_none() {
-                    c.text("The accent", r.x, r.y, r.w, r.h, &chip_text().center().color(theme::on_accent()));
+                    c.text("Accent", r.x, r.y, r.w, r.h, &chip_text().center().color(theme::on_accent()));
                 }
                 self.add(r, ctl);
                 px += pw + 5.0;
@@ -927,7 +927,7 @@ impl Page<'_> {
         c.rim(r.x, r.y, r.w, r.h, round::SMALL);
         c.card(R::new(r.x + 8.0, r.y + 8.0, r.w - 16.0, 32.0), round::ROW, false, 0.0);
         c.icon(icon::SEARCH, r.x + 25.0, r.y + 24.0, 14.0, theme::muted(), 1.7);
-        self.field_text(c, R::new(r.x + 40.0, r.y + 8.0, r.w - 58.0, 32.0), &typed, "Search fonts", true, false);
+        self.field_text(c, R::new(r.x + 40.0, r.y + 8.0, r.w - 58.0, 32.0), &typed, "Rechercher une police", true, false);
 
         // Its ends fade, clear of the round corners.
         let view = R::new(r.x + 8.0, r.y + FIND, r.w - 16.0, r.h - FIND - 6.0);
@@ -942,7 +942,7 @@ impl Page<'_> {
         self.list = Some(y);
         let mut over: Vec<(R, Ctl)> = Vec::new();
         if found.is_empty() {
-            c.text("No installed font has that in its name.", view.x + 10.0, view.y + 8.0, view.w - 20.0, 40.0, &Text::new(12.5, theme::muted()).wrap());
+            c.text("Aucune police trouvée.", view.x + 10.0, view.y + 8.0, view.w - 20.0, 40.0, &Text::new(12.5, theme::muted()).wrap());
         }
         let now = model::field_value(self.cfg, l.key);
         let first = (y / LINE) as usize;
@@ -958,7 +958,7 @@ impl Page<'_> {
                 if on {
                     c.icon(icon::CHECK, o.right() - 16.0, o.cy(), 14.0, theme::text(), 2.0);
                 } else if f.is_none() {
-                    c.text("Hull's own", o.x, o.y, o.w - 10.0, o.h, &Text::new(11.5, theme::muted()).right());
+                    c.text("Police Hull", o.x, o.y, o.w - 10.0, o.h, &Text::new(11.5, theme::muted()).right());
                 }
                 if o.cy() > view.y && o.cy() < view.bottom() {
                     over.push((o, Ctl::FontPick(n)));
@@ -1010,14 +1010,14 @@ impl Page<'_> {
         if listening {
             c.rrect(r.x, r.y, r.w, r.h, round::ROW, theme::tint());
             c.rrect_line(r.x, r.y, r.w, r.h, round::ROW, theme::accent(), 1.5);
-            c.text(note.unwrap_or("Press the keys…"), r.x + 10.0, r.y, r.w - 20.0, r.h, &Text::new(12.0, theme::text()).w(500).right());
+            c.text(note.unwrap_or("Appuyez sur les touches…"), r.x + 10.0, r.y, r.w - 20.0, r.h, &Text::new(12.0, theme::text()).w(500).right());
         } else {
             if hot {
                 c.rrect(r.x, r.y, r.w, r.h, round::ROW, theme::fill());
             }
             let keys = commands::keys_of(self.cfg, cmd);
             if keys.is_empty() {
-                let (say, col) = if hot { ("Add a shortcut", theme::text()) } else { ("None", theme::faint()) };
+                let (say, col) = if hot { ("Ajouter un raccourci", theme::text()) } else { ("Aucun", theme::faint()) };
                 c.text(note.unwrap_or(say), r.x, r.y, r.w - 8.0, r.h, &Text::new(12.0, col).right());
             }
             let mut x = r.right() - 8.0;
@@ -1069,13 +1069,13 @@ impl Page<'_> {
         y += 38.0 + 18.0;
         // The hidden ones are listed below, and any of that is where one is dropped to hide it.
         let title = y;
-        c.text("Hidden", self.cx, y, self.cw, 24.0, &head_text());
+        c.text("Masqués", self.cx, y, self.cw, 24.0, &head_text());
         let off: Vec<_> = CONTROLS.iter().enumerate().filter(|(_, k)| !v.controls.iter().any(|e| config::entry_id(e) == k.id)).map(|(i, k)| (k.label.to_string(), icon::PLUS, Ctl::Control(i))).collect();
         y = if off.is_empty() {
-            c.text("Nothing. A control dragged here is hidden.", self.cx, y + 26.0, self.cw, 22.0, &Text::new(12.5, theme::muted()));
+            c.text("Rien ici. Glissez un contrôle pour le masquer.", self.cx, y + 26.0, self.cw, 22.0, &Text::new(12.5, theme::muted()));
             y + 50.0
         } else {
-            c.text("Click one to show it, or drag it to its place", self.cx + 54.0, y, self.cw - 54.0, 24.0, &Text::new(12.0, theme::muted()));
+            c.text("Cliquez pour afficher ou glissez pour placer", self.cx + 54.0, y, self.cw - 54.0, 24.0, &Text::new(12.0, theme::muted()));
             self.chips(c, &off, y + 28.0, None, true)
         };
         boards.push(Board { frame: R::new(all.x - 4.0, title - 4.0, all.w + 8.0, y - title + 8.0), on: On::Hidden });
@@ -1118,7 +1118,7 @@ impl Page<'_> {
                     if on {
                         c.rrect_line(f.x, f.y, f.w, f.h, round::CARD, theme::accent(), 1.0);
                     }
-                    c.text(if on { "Let go for a new page" } else { "Drag a control here for a new page" }, f.x, f.y, f.w, f.h, &Text::new(12.0, if on { theme::text() } else { theme::muted() }).center());
+                    c.text(if on { "Relâchez pour une nouvelle page" } else { "Glissez un contrôle ici pour une nouvelle page" }, f.x, f.y, f.w, f.h, &Text::new(12.0, if on { theme::text() } else { theme::muted() }).center());
                 }
                 On::Hidden => {
                     let shown = drag.is_some_and(|d| v.controls.iter().any(|e| config::entry_id(e) == d.0));
@@ -1142,7 +1142,7 @@ impl Page<'_> {
         let groups: Vec<_> = ADDS.iter().map(|(name, ids)| (*name, of(ids))).filter(|g| !g.1.is_empty()).collect();
         let mut y = y + 12.0;
         if groups.is_empty() {
-            c.text("Everything is on the dock or the top bar.", self.cx, y, self.cw, 24.0, &Text::new(12.5, theme::muted()));
+            c.text("Tous les éléments sont sur le dock ou la barre.", self.cx, y, self.cw, 24.0, &Text::new(12.5, theme::muted()));
             return y + 26.0;
         }
         c.text(to, self.cx, y, self.cw, 24.0, &head_text());
@@ -1180,16 +1180,16 @@ impl Page<'_> {
         let say = match (drag, self.s.hover) {
             (Some(d), _) => match p.drop_at(d.at.0, d.at.1) {
                 Some(_) => model::item_label(d.item).to_string(),
-                None if d.added => "Let go on the dock or the top bar".into(),
+                None if d.added => "Relâchez sur le dock ou la barre".into(),
                 None if frame.contains(d.at.0, d.at.1) => format!("Let go to take {} away", model::item_label(d.item)),
-                None => "Let go to leave it where it was".into(),
+                None => "Relâchez pour annuler".into(),
             },
             (_, Some(Ctl::Item(id))) => model::item_label(id).into(),
-            (_, Some(Ctl::Start)) => "Start button".into(),
-            (_, Some(Ctl::Apps)) => "Your apps".into(),
+            (_, Some(Ctl::Start)) => "Bouton Démarrer".into(),
+            (_, Some(Ctl::Apps)) => "Vos applications".into(),
             (_, Some(Ctl::Strip(true))) => "Dock".into(),
-            (_, Some(Ctl::Strip(false))) => "Top bar".into(),
-            _ => "Click an item to change it, or drag it somewhere else".into(),
+            (_, Some(Ctl::Strip(false))) => "Barre supérieure".into(),
+            _ => "Cliquez pour modifier ou glissez pour déplacer".into(),
         };
         c.text(&say, frame.x + 60.0, frame.cy() - 20.0, frame.w - 120.0, 40.0, &Text::new(13.0, theme::muted()).center());
         // Where it would land.

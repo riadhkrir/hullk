@@ -564,7 +564,7 @@ pub fn open(item: &Item) -> bool {
     if ok {
         done(item);
     } else {
-        super::island::hint(icon::WARN, "This notification does not say which app it is from");
+        super::island::hint(icon::WARN, "Cette notification n'indique pas son application");
     }
     ok
 }

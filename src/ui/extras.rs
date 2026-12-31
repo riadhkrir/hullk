@@ -215,7 +215,7 @@ impl Extras {
                 ..say(icon::MEMORY, percent(l.memory))
             },
             "disk" => {
-                let Some(d) = l.disks.iter().find(|d| d.letter == 'C').or(l.disks.first()) else { return Tell { sub: "None".into(), ..say(icon::DISK, "") } };
+                let Some(d) = l.disks.iter().find(|d| d.letter == 'C').or(l.disks.first()) else { return Tell { sub: "Aucun".into(), ..say(icon::DISK, "") } };
                 Tell { level: Some(d.full()), full: format!("free on {}:", d.letter), sub: format!("{} free on {}:", load::size(d.free), d.letter), warn: d.full() > 0.93, ..say(icon::DISK, load::size(d.free)) }
             }
             "network" => Tell { full: format!("↑ {}", load::speed(l.up)), sub: format!("↓ {}  ↑ {}", load::speed(l.down), load::speed(l.up)), graph: self.graphs[2].clone(), ..say(icon::TRAFFIC, format!("↓ {}", load::speed(l.down))) },
@@ -225,7 +225,7 @@ impl Extras {
                     let day = w.days.first().map(|d| format!("{words}, {}° / {}°", d.high, d.low)).unwrap_or_else(|| words.into());
                     Tell { full: words.into(), sub: day, ..say(sky_icon(w.code, w.daylight), format!("{}°", w.degrees)) }
                 }
-                None => Tell { sub: if config::get().weather_place.is_empty() { "Choose a place".into() } else { self.weather_trouble.clone().unwrap_or_else(|| "Asking…".into()) }, ..say(icon::CLOUD_SUN, "") },
+                None => Tell { sub: if config::get().weather_place.is_empty() { "Choisir une ville".into() } else { self.weather_trouble.clone().unwrap_or_else(|| "Chargement…".into()) }, ..say(icon::CLOUD_SUN, "") },
             },
             "timer" => match &self.timer {
                 Some(t) => {
@@ -233,12 +233,12 @@ impl Extras {
                     let of = when::length_said(t.total);
                     Tell {
                         level: Some(left as f32 / t.total.max(1) as f32),
-                        full: if t.name.is_empty() { format!("of {of}") } else { t.name.clone() },
-                        sub: format!("{}{}", when::countdown(left), if t.running() { "" } else { ", paused" }),
+                        full: if t.name.is_empty() { format!("sur {of}") } else { t.name.clone() },
+                        sub: format!("{}{}", when::countdown(left), if t.running() { "" } else { ", en pause" }),
                         ..say(if t.running() { icon::TIMER } else { icon::PAUSE }, when::countdown(left))
                     }
                 }
-                None => Tell { sub: "Off".into(), ..say(icon::TIMER, "") },
+                None => Tell { sub: "Arrêté".into(), ..say(icon::TIMER, "") },
             },
             "event" => match self.next(now) {
                 Some(e) => {
@@ -249,24 +249,24 @@ impl Extras {
                     Tell { full: e.title.clone(), sub: format!("{}, {at}", e.title), warn: !e.all_day && e.start - now <= 10, ..say(icon::CALENDAR, at) }
                 }
                 // Its icon stays, as a to-do list's does: an item that was just put on the bar and is not seen looks lost.
-                None => Tell { sub: "Nothing this week".into(), ..say(icon::CALENDAR, "") },
+                None => Tell { sub: "Rien cette semaine".into(), ..say(icon::CALENDAR, "") },
             },
             "todo" => {
                 let left = self.plans.left();
                 let first = self.plans.todos.iter().find(|t| !t.done).map(|t| t.text.clone()).unwrap_or_default();
-                Tell { sub: if left == 0 { "All done".into() } else { first.clone() }, full: first, ..say(icon::TODO, if left == 0 { String::new() } else { left.to_string() }) }
+                Tell { sub: if left == 0 { "Tout est fait".into() } else { first.clone() }, full: first, ..say(icon::TODO, if left == 0 { String::new() } else { left.to_string() }) }
             }
             "in-use" => {
                 let u = &self.in_use;
                 let who = u.mic.first().or(u.camera.first()).cloned().unwrap_or_default();
                 let line = |what: &str, v: &[String]| if v.is_empty() { String::new() } else { format!("{what}: {}", v.join(", ")) };
-                let sub = [line("Microphone", &u.mic), line("Camera", &u.camera)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n");
+                let sub = [line("Micro", &u.mic), line("Caméra", &u.camera)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("\n");
                 Tell { sub, nothing: !u.any(), warn: true, ..say(if u.camera.is_empty() { icon::MIC } else { icon::CAMERA }, who) }
             }
             _ => {
                 let worst = self.limits.iter().map(Account::worst).fold(0.0, f32::max);
                 if self.limits.is_empty() {
-                    return Tell { sub: "Not set up yet".into(), ..say(icon::GAUGE, "") };
+                    return Tell { sub: "Non configuré".into(), ..say(icon::GAUGE, "") };
                 }
                 // Two of one company go by their addresses.
                 let name = |a: &Account| match a.who(false) {
@@ -552,7 +552,7 @@ fn ask_weather() {
                     Ok(w) => (a.extras.weather, a.extras.weather_trouble) = (Some(w), None),
                     Err(e) => {
                         crate::log!("weather: {e}");
-                        a.extras.weather_trouble = Some("Not reached".into());
+                        a.extras.weather_trouble = Some("Inaccessible".into());
                         // The last answer still shows.
                         a.extras.weather_due = Some(Instant::now() + SOON);
                     }
@@ -630,7 +630,7 @@ fn take_calendars(all: &mut Vec<Event>, read: Vec<Result<Vec<Event>, String>>) -
                 all.retain(|e| e.from != i + 1);
                 all.extend(v.into_iter().map(|e| Event { from: i + 1, ..e }));
             }
-            Err(e) => trouble = Some(format!("Calendar {}: {e}", i + 1)),
+            Err(e) => trouble = Some(format!("Calendrier {} : {e}", i + 1)),
         }
     }
     trouble
@@ -679,7 +679,7 @@ fn remind(c: &config::Config) {
     for e in due {
         let m = e.start - now;
         let body = format!("{}, {}", time_said(e.start, c.clock_24h), if m == 0 { "now".into() } else { format!("in {m} min") });
-        tell_user("event", "Calendar", e.title, body);
+        tell_user("event", "Calendrier", e.title, body);
         chime();
     }
 }
@@ -817,8 +817,8 @@ fn tick_timer() {
         timer_stop();
         let of = when::length_said(t.total);
         // Asked for by the user: it is said in Do not disturb, too.
-        let (title, body) = if t.name.is_empty() { ("Time is up".into(), format!("Your timer of {of} has ended")) } else { (t.name, format!("Time is up after {of}")) };
-        tell_user("timer", "Timer", title, body);
+        let (title, body) = if t.name.is_empty() { ("Temps écoulé".into(), format!("Votre minuteur de {of} est terminé")) } else { (t.name, format!("Temps écoulé après {of}")) };
+        tell_user("timer", "Minuteur", title, body);
         chime();
     }
 }
@@ -1048,7 +1048,7 @@ mod tests {
         let mut all = vec![e("old", 1), e("kept", 2)];
         let said = take_calendars(&mut all, vec![Ok(vec![e("new", 0)]), Err("not reached".into())]);
         assert_eq!(all, [e("kept", 2), e("new", 1)]);
-        assert_eq!(said.as_deref(), Some("Calendar 2: not reached"));
+        assert_eq!(said.as_deref(), Some("Calendrier 2 : not reached"));
         assert_eq!(take_calendars(&mut all, vec![Ok(vec![]), Ok(vec![])]), None);
         assert!(all.is_empty());
     }

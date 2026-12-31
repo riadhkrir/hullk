@@ -229,7 +229,7 @@ pub fn add(paths: Vec<String>) {
 /// Something was dropped (or pasted) here. Says so when some of it was too big. Returns whether anything came of it.
 pub fn take(t: Taken) -> bool {
     if t.too_big {
-        super::island::hint(icon::WARN, "Too big to hold. Save it first, then drag the file");
+        super::island::hint(icon::WARN, "Trop volumineux. Enregistrez-le d'abord, puis glissez le fichier");
     }
     let any = !t.paths.is_empty();
     add(t.paths);
@@ -573,9 +573,9 @@ fn copy(ids: &[u64]) {
         return;
     }
     if files::copy(&paths) {
-        super::island::hint(icon::CLIPBOARD, if paths.len() == 1 { "Copied. Paste it anywhere".into() } else { format!("{} files copied. Paste them anywhere", paths.len()) });
+        super::island::hint(icon::CLIPBOARD, if paths.len() == 1 { "Copié. Collez-le où vous voulez".into() } else { format!("{} fichiers copiés. Collez-les où vous voulez", paths.len()) });
     } else {
-        super::island::hint(icon::WARN, "These could not be copied. Try again");
+        super::island::hint(icon::WARN, "Impossible de copier. Réessayez");
     }
 }
 
@@ -588,21 +588,21 @@ fn open_file(id: u64) {
 /// A right click on its tile.
 pub fn tile_menu(at: super::screens::Anchor) {
     let n = all().len();
-    let mut e = vec![Entry::item(1, icon::SHELF, "Open")];
+    let mut e = vec![Entry::item(1, icon::SHELF, "Ouvrir")];
     if n > 0 {
-        e.push(Entry::item(2, icon::CLIPBOARD, "Copy all"));
-        e.push(Entry::item(3, icon::TRASH, "Empty the shelf"));
+        e.push(Entry::item(2, icon::CLIPBOARD, "Tout copier"));
+        e.push(Entry::item(3, icon::TRASH, "Vider l'étagère"));
     }
     e.push(Entry::Sep);
     // With files on it a drag takes them out, so it is moved from here.
     let zone = config::get().zone_of("shelf");
     let on_bar = zone.is_some_and(|z| z < 3);
-    e.push(Entry::item(5, if on_bar { icon::DOCK } else { icon::BAR }, if on_bar { "Move to the dock" } else { "Move to the top bar" }));
+    e.push(Entry::item(5, if on_bar { icon::DOCK } else { icon::BAR }, if on_bar { "Déplacer vers le dock" } else { "Déplacer vers la barre supérieure" }));
     if zone.is_some() {
-        e.push(Entry::item(6, icon::GRID, "Put beside the apps"));
-        e.push(Entry::item(7, icon::PENCIL, "Arrange items"));
+        e.push(Entry::item(6, icon::GRID, "Placer à côté des applis"));
+        e.push(Entry::item(7, icon::PENCIL, "Organiser les éléments"));
     }
-    e.push(Entry::item(4, icon::SLIDERS, "Hull settings"));
+    e.push(Entry::item(4, icon::SLIDERS, "Paramètres Hull"));
     let pick = move |id| match id {
         5 | 6 => {
             config::update(|c| c.set_zone("shelf", (id == 5).then(|| super::item_menu::across(zone))));
@@ -615,7 +615,7 @@ pub fn tile_menu(at: super::screens::Anchor) {
         4 => super::settings::open_at("dock"),
         _ => {}
     };
-    menu::open(("Shelf".into(), holds(n), Some(Mark::Icon(icon::SHELF))), e, menu::At::Bar(at), pick, || {});
+    menu::open(("Étagère".into(), holds(n), Some(Mark::Icon(icon::SHELF))), e, menu::At::Bar(at), pick, || {});
 }
 
 fn item_menu(id: u64) {
@@ -623,12 +623,12 @@ fn item_menu(id: u64) {
     let n = ids.len();
     let mut e = Vec::new();
     if n == 1 {
-        e.push(Entry::item(1, icon::EYE, "Open"));
-        e.push(Entry::item(2, icon::FOLDER, "Show in folder"));
+        e.push(Entry::item(1, icon::EYE, "Ouvrir"));
+        e.push(Entry::item(2, icon::FOLDER, "Afficher dans le dossier"));
     }
-    e.push(Entry::item(3, icon::CLIPBOARD, "Copy"));
+    e.push(Entry::item(3, icon::CLIPBOARD, "Copier"));
     e.push(Entry::Sep);
-    e.push(Entry::item(4, icon::MINUS, "Take off the shelf"));
+    e.push(Entry::item(4, icon::MINUS, "Retirer de l'étagère"));
     let name = if n == 1 { util::file_name(&path).to_string() } else { format!("{n} selected") };
     let (x, y) = cursor();
     let pick = move |what| match what {
@@ -653,9 +653,9 @@ fn item_menu(id: u64) {
 
 fn holds(n: usize) -> String {
     match n {
-        0 => "Nothing on it".into(),
-        1 => "Holds 1 thing".into(),
-        n => format!("Holds {n} things"),
+        0 => "Vide".into(),
+        1 => "1 élément".into(),
+        n => format!("{n} éléments"),
     }
 }
 
@@ -667,7 +667,7 @@ pub fn toggle() {
 
 pub fn open() {
     if !on() {
-        super::island::hint(icon::SHELF, "The shelf is off (Settings, Layout)");
+        super::island::hint(icon::SHELF, "L'étagère est désactivée (Paramètres, Disposition)");
         return;
     }
     super::autohide::wake();
@@ -754,13 +754,13 @@ fn render(a: &mut App) {
         let k = if reduced { 1.0 } else { anim::grow(t) };
         c.with_transform(k, from.0, from.1, 0.0, 0.0, |c| {
             c.panel(M, M, W, h, draw::round::PANEL);
-            c.text("Shelf", M + 18.0, M + 11.0, 160.0, 20.0, &Text::new(13.5, theme::text()).w(600));
-            let line = if selected.is_empty() { holds(n) } else { format!("{} of {n} selected", selected.len()) };
+            c.text("Étagère", M + 18.0, M + 11.0, 160.0, 20.0, &Text::new(13.5, theme::text()).w(600));
+            let line = if selected.is_empty() { holds(n) } else { format!("{} sur {n} sélectionné(s)", selected.len()) };
             c.text(&line, M + 18.0, M + 27.0, 200.0, 22.0, &Text::new(11.5, theme::muted()).num());
             if n == 0 {
                 let y = M + HEAD;
                 c.icon(icon::SHELF, M + W / 2.0, y + 22.0, 26.0, theme::muted(), 1.6);
-                for (i, l) in ["Drag files or pictures onto the dock and let go here.", "Later, drag them out again wherever you need them."].iter().enumerate() {
+                for (i, l) in ["Glissez des fichiers ou des images sur le dock et déposez-les ici.", "Vous pourrez ensuite les faire glisser où vous voulez."].iter().enumerate() {
                     let col = if i == 0 { theme::text() } else { theme::muted() };
                     c.text(l, M + 4.0, y + 53.0 + i as f32 * 20.0, W - 8.0, 22.0, &Text::new(12.5, col).center());
                 }
@@ -792,9 +792,9 @@ fn render(a: &mut App) {
             let hot = hover == Some(Hit::All);
             c.card(r, round::ROW, hot, 0.0);
             let label = match (selected.len(), n) {
-                (0, 1) => "Drag it out from here".to_string(),
-                (0, n) => format!("Drag all {n} out from here"),
-                (k, _) => format!("Drag the {k} selected out from here"),
+                (0, 1) => "Glissez-le depuis ici".to_string(),
+                (0, n) => format!("Glissez les {n} éléments depuis ici"),
+                (k, _) => format!("Glissez les {k} sélectionnés depuis ici"),
             };
             c.text(&label, r.x, r.y, r.w, r.h, &Text::new(12.5, theme::text()).w(500).center());
             hits.push((r, Hit::All));
@@ -905,7 +905,7 @@ fn on_key(vk: u32) {
         0x43 if ctrl() => copy(&chosen()),
         0x56 if ctrl() => {
             if !take(files::paste()) {
-                super::island::hint(icon::SHELF, "No files on the clipboard");
+                super::island::hint(icon::SHELF, "Aucun fichier dans le presse-papiers");
             }
         }
         // Only what was chosen: not everything by one key.

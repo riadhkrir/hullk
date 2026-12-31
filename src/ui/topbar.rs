@@ -820,20 +820,20 @@ fn ctl_word(id: &str, cx: &Ctx) -> String {
             Some(n) => n.name.clone(),
             None => on(s.is_some_and(|s| super::quick_view::radio_on(s.wifi)), "On", "Off"),
         },
-        "bluetooth" => on(s.is_some_and(|s| super::quick_view::radio_on(s.bluetooth)), "On", "Off"),
-        "volume" => cx.vol.map(|v| if v.muted { "Muted".into() } else { extras::percent(v.level) }).unwrap_or_else(|| "None".into()),
+        "bluetooth" => on(s.is_some_and(|s| super::quick_view::radio_on(s.bluetooth)), "Activé", "Désactivé"),
+        "volume" => cx.vol.map(|v| if v.muted { "Muet".into() } else { extras::percent(v.level) }).unwrap_or_else(|| "Aucun".into()),
         "brightness" => cx.bright.map(|b| format!("{b}%")).unwrap_or_default(),
-        "mic" => on(cx.mic_off, "Muted", "Mic"),
-        "dark" => on(s.is_some_and(|s| s.dark), "Dark", "Light"),
+        "mic" => on(cx.mic_off, "Coupé", "Micro"),
+        "dark" => on(s.is_some_and(|s| s.dark), "Sombre", "Clair"),
         "keyboard" if !cx.layout.is_empty() => cx.layout.clone(),
-        "dnd" => "Quiet".into(),
-        "airplane" => "Airplane".into(),
-        "hotspot" => "Hotspot".into(),
-        "mixer" => "Sound".into(),
+        "dnd" => "Silence".into(),
+        "airplane" => "Avion".into(),
+        "hotspot" => "Partage".into(),
+        "mixer" => "Son".into(),
         "awake" => "Éveillé".into(),
-        "color-picker" => "Colour".into(),
-        "record" => "Record".into(),
-        "lock" => "Lock".into(),
+        "color-picker" => "Pipette".into(),
+        "record" => "Enreg.".into(),
+        "lock" => "Verr.".into(),
         _ => config::BAR_ITEMS.iter().find(|b| b.0 == id).map(|b| b.1.to_string()).unwrap_or_default(),
     }
 }
@@ -1316,7 +1316,7 @@ fn with_word(c: &mut draw::Canvas, cx: &Ctx, id: &str, slot: R, picture: impl Fn
 }
 
 /// What an empty bar or dock says in each of its three parts while something is dragged.
-pub const DROP_WORDS: [&str; 3] = ["Drop it here for the left", "Drop it here for the centre", "Drop it here for the right"];
+pub const DROP_WORDS: [&str; 3] = ["Déposer à gauche", "Déposer au centre", "Déposer à droite"];
 
 /// The three parts of an empty bar `len` long, as start and length: thirds that fill it, or islands `island` long at its
 /// ends, `end` from them, and in the middle. Pure.
@@ -1798,25 +1798,25 @@ fn on_wheel(hwnd: HWND, wparam: WPARAM, lparam: LPARAM) {
 pub fn say(a: &App, hit: Hit) -> (String, &'static str) {
     let label = |id: &str| config::BAR_ITEMS.iter().find(|b| b.0 == id).map(|b| b.1.to_string()).unwrap_or_default();
     match hit {
-        Hit::Desk(i) => (format!("Desktop {}", i + 1), ""),
+        Hit::Desk(i) => (format!("Bureau {}", i + 1), ""),
         Hit::Tray(i) => (tray_tip(a, i), ""),
         Hit::More => ("Icônes cachées".into(), ""),
         Hit::Awake => ("Rester éveillé".into(), "awake"),
-        Hit::Net => (a.taskbar.status.as_ref().and_then(|s| s.network.as_ref()).map(|n| if n.internet { n.name.clone() } else { format!("{}\nNo internet", n.name) }).unwrap_or_else(|| "Not connected".into()), "control"),
+        Hit::Net => (a.taskbar.status.as_ref().and_then(|s| s.network.as_ref()).map(|n| if n.internet { n.name.clone() } else { format!("{}\nPas d'internet", n.name) }).unwrap_or_else(|| "Non connecté".into()), "control"),
         Hit::Sound => (volume_said(a.taskbar.volume), "control"),
         Hit::Battery => {
             let b = a.taskbar.status.as_ref().and_then(|s| s.battery);
-            let said = b.and_then(|b| b.percent.map(|p| format!("Battery {p}%{}", if b.charging { ", charging" } else if b.on_ac { ", plugged in" } else { "" })));
-            (said.unwrap_or_else(|| "Battery".into()), "control")
+            let said = b.and_then(|b| b.percent.map(|p| format!("Batterie {p}%{}", if b.charging { ", en charge" } else if b.on_ac { ", branchée" } else { "" })));
+            (said.unwrap_or_else(|| "Batterie".into()), "control")
         }
         Hit::Bell => ("Notifications".into(), "notifications"),
-        Hit::Search => ("Search".into(), "search"),
-        Hit::Shelf => ("Shelf".into(), "shelf"),
-        Hit::Media => ("Play or pause".into(), "play"),
+        Hit::Search => ("Rechercher".into(), "search"),
+        Hit::Shelf => ("Étagère".into(), "shelf"),
+        Hit::Media => ("Lecture / pause".into(), "play"),
         Hit::Clock => ("Calendrier".into(), "calendar"),
         Hit::App => (String::new(), ""),
         Hit::Ctl("volume") | Hit::Slide("volume") => (volume_said(a.taskbar.volume), "control"),
-        Hit::Skip(next) => (if next { "Next track" } else { "Previous track" }.into(), if next { "next" } else { "previous" }),
+        Hit::Skip(next) => (if next { "Piste suivante" } else { "Piste précédente" }.into(), if next { "next" } else { "previous" }),
         Hit::Slide(id) => (label(id), "control"),
         Hit::Live(id) => (super::island::part_said(a, id), ""),
         Hit::Extra(id) => {
@@ -1830,9 +1830,9 @@ pub fn say(a: &App, hit: Hit) -> (String, &'static str) {
 /// Pure.
 fn volume_said(v: Option<sys::audio::Volume>) -> String {
     match v {
-        Some(v) if v.muted => "Volume: muted".into(),
+        Some(v) if v.muted => "Volume : muet".into(),
         Some(v) => format!("Volume {:.0}%", v.level * 100.0),
-        None => "No sound output".into(),
+        None => "Aucune sortie audio".into(),
     }
 }
 
@@ -2308,7 +2308,7 @@ fn render_flyout(a: &mut App) {
                 c.rrect_line(FM, FM, w, h, draw::round::SMALL, theme::accent(), 1.2);
             }
             if icons.is_empty() {
-                c.text("Drop here to hide", FM, FM, w, h, &Text::new(12.0, if hot { theme::accent() } else { theme::muted() }).w(500).center());
+                c.text("Déposer ici pour masquer", FM, FM, w, h, &Text::new(12.0, if hot { theme::accent() } else { theme::muted() }).w(500).center());
             }
             for (j, &idx) in icons.iter().enumerate() {
                 let r = R::new(FM + FPAD + (j % FCOLS) as f32 * FCELL, FM + FPAD + (j / FCOLS) as f32 * FCELL, FCELL, FCELL);

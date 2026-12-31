@@ -100,6 +100,10 @@ pub enum Hit {
     Pin(usize),
     /// Where dragged files wait (see `shelf`).
     Shelf,
+    /// Floating Downloads stack (1st click) / Downloads folder (2nd click).
+    Downloads,
+    /// Windows Recycle Bin (click opens, drag-drop deletes, right-click empties).
+    Trash,
     /// One of the top bar's items, at the dock's ends.
     Item(super::topbar::Hit),
 }
@@ -111,6 +115,8 @@ fn tile_key(h: Hit) -> isize {
         Hit::Pin(i) => -(i as isize) - 2,
         Hit::Search => -1,
         Hit::Shelf => -998,
+        Hit::Downloads => -997,
+        Hit::Trash => -996,
         Hit::Item(_) => -999,
     }
 }
@@ -377,6 +383,7 @@ impl Taskbar {
         }
         let shellhook_msg = unsafe { RegisterWindowMessageW(w!("SHELLHOOK")) };
         let taskbar_created_msg = unsafe { RegisterWindowMessageW(w!("TaskbarCreated")) };
+        super::autohide::install_mouse(hwnd);
         Taskbar {
             hwnd,
             shell,
@@ -853,6 +860,7 @@ fn render(a: &mut App) {
 
 fn render_view(a: &mut App, vi: usize) {
     let launcher_open = a.launcher.open;
+    let downloads_open = a.downloads.open;
     let cfg = super::config::get();
     let reveal = a.dock_reveal.value();
     let reveal_moving = a.dock_reveal.moving();
@@ -915,7 +923,9 @@ fn render_view(a: &mut App, vi: usize) {
     // What the far ends leave for the apps' pill.
     let side = if bar_style { 0.0 } else { 8.0 };
     let room = |w: f32| if w > 0.0 { w + 12.0 + 8.0 } else { 0.0 };
-    let (lo, hi) = (side + room(flw), len - side - room(frw));
+    let extras_w = if cfg.dock_extras { tile_max * 2.0 + GAP + 12.0 } else { 0.0 };
+    let extras_room = if extras_w > 0.0 { extras_w + 8.0 } else { 0.0 };
+    let (lo, hi) = (side + room(flw), len - side - room(frw) - extras_room);
     // The shelf's island sits past the apps, or before them where those end the dock.
     let shelf_w = tile_max + 12.0;
     let shelf_first = cfg.dock_align == "end";
@@ -1123,6 +1133,34 @@ fn render_view(a: &mut App, vi: usize) {
                 let m = mapr(u - 1.5, outer + 6.0 + (tile_max - 24.0) / 2.0, 3.0, 24.0);
                 c.rrect(m.x, m.y, m.w, m.h, 1.5, theme::accent());
             }
+        }
+        if cfg.dock_extras {
+            let eu = len - side - room(frw) - extras_w;
+            let ep = mapr(eu, outer, extras_w, thick);
+            if !bar_style {
+                dock_panel(c, ep, edge);
+            }
+            let dl_r = mapr(eu + 6.0, outer + 6.0, tile_max, tile_max);
+            let tr_r = mapr(eu + 6.0 + tile_max + GAP, outer + 6.0, tile_max, tile_max);
+            let dl_hot = hover == Some(Hit::Downloads) || downloads_open;
+            let dl_down = pressed == Some(Hit::Downloads);
+            c.with_transform(if dl_down { 0.94 } else if dl_hot { 1.07 } else { 1.0 }, dl_r.cx(), dl_r.cy(), up.0 * if dl_hot { 3.0 } else { 0.0 }, up.1 * if dl_hot { 3.0 } else { 0.0 }, |c| {
+                c.icon(icon::FOLDER, dl_r.cx(), dl_r.cy(), (tile_max * 0.56).round(), if dl_hot { theme::accent() } else { theme::text() }, 1.8);
+            });
+            hits.push((dl_r, Hit::Downloads));
+            let tr_count = TRASH_COUNT.load(std::sync::atomic::Ordering::Relaxed);
+            let tr_hot = hover == Some(Hit::Trash) || lit == Some(Hit::Trash);
+            let tr_down = pressed == Some(Hit::Trash);
+            c.with_transform(if tr_down { 0.94 } else if tr_hot { 1.07 } else { 1.0 }, tr_r.cx(), tr_r.cy(), up.0 * if tr_hot { 3.0 } else { 0.0 }, up.1 * if tr_hot { 3.0 } else { 0.0 }, |c| {
+                c.icon(icon::TRASH, tr_r.cx(), tr_r.cy(), (tile_max * 0.54).round(), if tr_hot { theme::text() } else { theme::text_2() }, 1.8);
+                if tr_count > 0 {
+                    let d = (tile_max * 0.095).clamp(3.2, 4.2);
+                    let (bx, by) = (tr_r.cx() + tile_max * 0.24, tr_r.cy() - tile_max * 0.22);
+                    c.circle(bx, by, d + 1.5, theme::solid());
+                    c.circle(bx, by, d, theme::accent());
+                }
+            });
+            hits.push((tr_r, Hit::Trash));
         }
         if let Some(t) = &shelf {
             let u = if !has_pill { pill_u(tile_max) } else if shelf_first { pu - 8.0 - shelf_w } else { pu + inner + 12.0 + 8.0 };
@@ -1476,7 +1514,7 @@ pub fn shot_drag_end() {
 
 /// What is at (`x`, `y`) in a dock's pixels that takes a drop: an app's tile (a window's or a pinned app's), or the shelf.
 pub fn drop_at(dock: HWND, x: i32, y: i32) -> Option<Hit> {
-    hit_at(dock, x, y).filter(|h| matches!(h, Hit::Task(_) | Hit::Pin(_) | Hit::Shelf | Hit::Item(super::topbar::Hit::Shelf)))
+    hit_at(dock, x, y).filter(|h| matches!(h, Hit::Task(_) | Hit::Pin(_) | Hit::Shelf | Hit::Trash | Hit::Item(super::topbar::Hit::Shelf)))
 }
 
 /// Files are being dragged over this tile of a dock (lit as if hovered), or off the tiles.
@@ -1547,6 +1585,22 @@ fn on_click(hwnd: HWND, x: i32, y: i32, right: bool) {
             }
             if right { super::shelf::tile_menu(super::screens::panel_anchor(&[])) } else { super::shelf::toggle() }
         }
+        Hit::Downloads => {
+            if let Some(r) = tile_rect(hwnd, hit) {
+                super::screens::anchor_at(hwnd, r, true);
+            }
+            if right { sys::files::open_downloads(); } else { super::downloads::click_tile(); }
+        }
+        Hit::Trash => {
+            if right {
+                if let Some(r) = tile_rect(hwnd, hit) {
+                    super::screens::anchor_at(hwnd, r, true);
+                }
+                trash_menu(hwnd);
+            } else {
+                sys::files::open_recycle();
+            }
+        }
         Hit::Task(_) | Hit::Pin(_) if right => tile_menu(hwnd, hit),
         Hit::Task(h) => click_task(h),
         Hit::Pin(i) => open_pin(i),
@@ -1596,11 +1650,11 @@ fn tile_menu(dock: HWND, hit: Hit) {
     };
     let n = windows.len();
     let line = match (pinned, n) {
-        (true, 0) => "Pinned · not open".to_string(),
-        (true, 1) => "Pinned · 1 window".to_string(),
-        (true, n) => format!("Pinned · {n} windows"),
-        (false, 1) => "1 window".to_string(),
-        (false, n) => format!("{n} windows"),
+        (true, 0) => "Épinglée · fermée".to_string(),
+        (true, 1) => "Épinglée · 1 fenêtre".to_string(),
+        (true, n) => format!("Épinglée · {n} fenêtres"),
+        (false, 1) => "1 fenêtre".to_string(),
+        (false, n) => format!("{n} fenêtres"),
     };
     let mut e = Vec::new();
     if n > 1 {
@@ -1612,14 +1666,14 @@ fn tile_menu(dock: HWND, hit: Hit) {
         e.push(Entry::Sep);
     }
     if key.is_some() {
-        e.push(Entry::item(OPEN, icon::PLUS, if window.is_some() { "New window" } else { "Open" }));
+        e.push(Entry::item(OPEN, icon::PLUS, if window.is_some() { "Nouvelle fenêtre" } else { "Ouvrir" }));
         if pinned {
-            e.push(Entry::item(UNPIN, icon::UNPIN, "Unpin from dock"));
+            e.push(Entry::item(UNPIN, icon::UNPIN, "Désépingler du dock"));
         } else {
-            e.push(Entry::item(PIN, icon::PIN, "Pin to dock"));
+            e.push(Entry::item(PIN, icon::PIN, "Épingler au dock"));
         }
         if key.as_deref().is_some_and(|k| !super::pins::is_store(k)) {
-            e.push(Entry::item(FOLDER, icon::FOLDER, "Show in folder"));
+            e.push(Entry::item(FOLDER, icon::FOLDER, "Afficher dans le dossier"));
         }
     }
     if let Some(w) = &window {
@@ -1627,10 +1681,10 @@ fn tile_menu(dock: HWND, hit: Hit) {
             e.push(Entry::Sep);
         }
         if n > 1 {
-            e.push(Entry::item(CLOSE_ALL, icon::CLOSE, format!("Close all {n} windows")));
+            e.push(Entry::item(CLOSE_ALL, icon::CLOSE, format!("Fermer les {n} fenêtres")));
         } else {
-            e.push(Entry::item(MIN, if w.minimized { icon::RESTORE } else { icon::MINIMIZE }, if w.minimized { "Restore" } else { "Minimize" }));
-            e.push(Entry::item(CLOSE, icon::CLOSE, "Close window"));
+            e.push(Entry::item(MIN, if w.minimized { icon::RESTORE } else { icon::MINIMIZE }, if w.minimized { "Restaurer" } else { "Réduire" }));
+            e.push(Entry::item(CLOSE, icon::CLOSE, "Fermer la fenêtre"));
         }
     }
     if e.is_empty() {
@@ -1911,7 +1965,7 @@ fn move_tile(h: Hit, before: Option<Hit>) {
         match h {
             Hit::Pin(i) => Some(i),
             Hit::Task(w) => tiles(&a.taskbar, &pins, |_| true).into_iter().find(|t| t.is(Hit::Task(w))).and_then(|t| t.pin),
-            Hit::Search | Hit::Shelf | Hit::Item(_) => None,
+            Hit::Search | Hit::Shelf | Hit::Downloads | Hit::Trash | Hit::Item(_) => None,
         }
     };
     let Some((moved_pin, before_pin)) = with_app(|a| (pin_of_hit(a, h), before.and_then(|b| pin_of_hit(a, b)))) else { return };
@@ -2158,8 +2212,14 @@ fn tip(dock: HWND, hit: Hit) -> Option<super::tips::Tip> {
             super::commands::find(&format!("app-{}", n + 1)).map(|c| c.id)
         };
         Some(match hit {
-            Hit::Search => ("Search".to_string(), "search"),
-            Hit::Shelf => ("Shelf".to_string(), "shelf"),
+            Hit::Search => ("Rechercher".to_string(), "search"),
+            Hit::Shelf => ("Étagère".to_string(), "shelf"),
+            Hit::Downloads => ("Téléchargements (1 clic : aperçu, 2e clic : dossier)".to_string(), ""),
+            Hit::Trash => {
+                let n = TRASH_COUNT.load(std::sync::atomic::Ordering::Relaxed);
+                let txt = if n <= 0 { "Corbeille (vide)".to_string() } else if n == 1 { "Corbeille (1 élément)".to_string() } else { format!("Corbeille ({n} éléments)") };
+                (txt, "")
+            },
             Hit::Item(x) => super::topbar::say(a, x),
             Hit::Pin(i) => (super::pins::name(c.dock_pinned.get(i)?, &a.index), nth().unwrap_or("")),
             Hit::Task(_) if c.dock_previews => return None,
@@ -2385,6 +2445,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             LRESULT(0)
         }
         WM_INPUT => {
+            super::autohide::raw_mouse(lparam);
             for h in PAD.with(|p| p.borrow_mut().input(lparam)) {
                 super::on_trackpad(h);
             }
@@ -2403,6 +2464,59 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
 
 thread_local! {
     static PAD: std::cell::RefCell<sys::touchpad::Touchpad> = std::cell::RefCell::new(Default::default());
+}
+
+static TRASH_COUNT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
+
+/// Refreshes the Recycle Bin item count on a background thread.
+pub fn refresh_trash() {
+    super::spawn("hull-trash", || {
+        let n = sys::files::recycle_count();
+        TRASH_COUNT.store(n, std::sync::atomic::Ordering::Relaxed);
+        super::ui_call(|| {
+            with_app(|a| {
+                for v in &a.taskbar.views {
+                    gdi::invalidate(v.hwnd);
+                }
+            });
+        });
+    });
+}
+
+fn trash_menu(dock: HWND) {
+    use super::menu::Entry;
+    let n = TRASH_COUNT.load(std::sync::atomic::Ordering::Relaxed);
+    let mut e = vec![Entry::item(1, icon::FOLDER, "Ouvrir la Corbeille")];
+    if n > 0 {
+        e.push(Entry::item(2, icon::TRASH, "Vider la Corbeille"));
+    }
+    let sub = if n <= 0 { "Vide".to_string() } else if n == 1 { "1 élément".to_string() } else { format!("{n} éléments") };
+    let anchor = super::screens::panel_anchor(&[]);
+    let closed = move || {
+        gdi::invalidate(dock);
+    };
+    let pick = move |id: u32| match id {
+        1 => sys::files::open_recycle(),
+        2 => {
+            super::spawn("hull-empty-trash", || {
+                let ok = sys::files::empty_recycle();
+                let left = sys::files::recycle_count();
+                TRASH_COUNT.store(left, std::sync::atomic::Ordering::Relaxed);
+                super::ui_call(move || {
+                    if ok {
+                        super::island::hint(icon::TRASH, "Corbeille vidée");
+                    }
+                    with_app(|a| {
+                        for v in &a.taskbar.views {
+                            gdi::invalidate(v.hwnd);
+                        }
+                    });
+                });
+            });
+        }
+        _ => {}
+    };
+    super::menu::open(("Corbeille".into(), sub, Some(super::menu::Mark::Icon(icon::TRASH))), e, super::menu::At::Bar(anchor), pick, closed);
 }
 
 /// The middle of a program's tile on the screen, in pixels (`selftest dock`).

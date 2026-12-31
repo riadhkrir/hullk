@@ -845,7 +845,7 @@ fn control_menu(i: usize) {
         e = super::quick::size_entries(k, now);
         e.push(Entry::Sep);
     }
-    e.push(Entry::item(1, icon::MINUS, "Hide"));
+    e.push(Entry::item(1, icon::MINUS, "Masquer"));
     let pick = move |id: u32| if id == 1 { act(Ctl::Control(i)) } else { apply(|c| super::quick::resize(c, CONTROLS[i].id, id)) };
     menu::open((k.label.into(), String::new(), Some(menu::Mark::Icon(super::topbar::icon_of(k.id)))), e, menu::At::Point(x, y), pick, || {});
 }
@@ -866,12 +866,12 @@ fn pick_menu(key: &'static str) {
     let now = model::pick_value(&config::get(), key);
     let e = GESTURES.iter().enumerate().map(|(i, g)| Entry::choice(i as u32 + 1, commands::find(g.0).map(|c| c.icon).unwrap_or(icon::CLOSE), g.1, g.0 == now)).collect();
     let swipe = config::SWIPES.iter().find(|s| s.key == key);
-    let title = swipe.map(|s| s.label).unwrap_or(if key == "three_click" { "Three-finger tap" } else { "Four-finger tap" });
+    let title = swipe.map(|s| s.label).unwrap_or(if key == "three_click" { "Tap à 3 doigts" } else { "Tap à 4 doigts" });
     let pick = move |id: u32| {
         let v = GESTURES[(id as usize).saturating_sub(1).min(GESTURES.len() - 1)].0.to_string();
         apply(|c| *model::pick_mut(c, key) = v);
     };
-    menu::open((title.into(), if swipe.is_some() { "A swipe" } else { "A press or a tap" }.into(), None), e, menu::At::Point(x, y), pick, || {});
+    menu::open((title.into(), if swipe.is_some() { "Balayage" } else { "Appui ou tap" }.into(), None), e, menu::At::Point(x, y), pick, || {});
 }
 
 // --------------------------------------------------------------------------------------------------------------- dragging
@@ -1020,7 +1020,7 @@ fn commit_field() {
             let known = v.starts_with("https://") || std::path::Path::new(&v).is_file();
             if !known {
                 if !v.is_empty() {
-                    super::island::hint(icon::WARN, "That is neither an https address nor a file");
+                    super::island::hint(icon::WARN, "Adresse https ou fichier invalide");
                 }
             } else if !now.calendars.contains(&v) {
                 apply(|c| c.calendars.push(v));
@@ -1127,7 +1127,7 @@ fn found(p: limits::Place, first: bool) {
         (Tool::Claude, _) if first => {
             let hwnd = with_app(|a| a.settings.hwnd).unwrap_or_default();
             let ok = crate::sys::clip::write(hwnd, &limits::status_line());
-            super::island::hint(icon::CLIPBOARD, if ok { "Copied. Put it where statusLine is now" } else { "Another program holds the clipboard" });
+            super::island::hint(icon::CLIPBOARD, if ok { "Copié dans le presse-papiers" } else { "Le presse-papiers est occupé" });
         }
         (Tool::Claude, _) => super::opening::program("notepad.exe".into(), format!("\"{}\"", limits::claude_settings(&p.folder).display())),
         (Tool::Codex, Link::Ours) => forget_place(&p.id()),
@@ -1149,7 +1149,7 @@ fn choose_folder() {
     let Some(path) = dialog(w!("Folder of Claude Code or Codex"), true) else { return };
     let p = std::path::PathBuf::from(&path);
     if limits::tool_of(&p).is_none() {
-        return super::island::hint(icon::WARN, "Neither Claude Code nor Codex has used that folder");
+        return super::island::hint(icon::WARN, "Ce dossier n'a pas été utilisé par Claude Code ni Codex");
     }
     config::update(|c| {
         c.limits_off.retain(|o| *o != path);

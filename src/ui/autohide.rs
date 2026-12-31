@@ -13,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_EXTENDED_FRAME_BOUNDS, DwmGetWindowAttribute};
+use windows::Win32::UI::Input::{GetRawInputData, HRAWINPUT, RAWINPUT, RAWINPUTDEVICE, RAWINPUTHEADER, RID_INPUT, RIDEV_INPUTSINK, RIM_TYPEMOUSE, RegisterRawInputDevices};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use super::anim::{Curve, Tween};
@@ -88,6 +89,119 @@ thread_local! {
     static SLOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// The screen a full-screen app covers: no strips there.
     static FULL: std::cell::Cell<Option<RECT>> = const { std::cell::Cell::new(None) };
+    /// Raw mouse edge push accumulators: (pressure, last_push, unlocked).
+    static DOCK_PUSH: std::cell::Cell<(i32, Option<Instant>, bool)> = const { std::cell::Cell::new((0, None, false)) };
+    static BAR_PUSH: std::cell::Cell<(i32, Option<Instant>, bool)> = const { std::cell::Cell::new((0, None, false)) };
+    static MOUSE_BUF: std::cell::RefCell<Vec<u64>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+/// Registers raw mouse input on the dock window so hidden bars can require a deliberate edge push.
+pub fn install_mouse(hwnd: HWND) {
+    let d = RAWINPUTDEVICE {
+        usUsagePage: 0x01,
+        usUsage: 0x02,
+        dwFlags: RIDEV_INPUTSINK,
+        hwndTarget: hwnd,
+    };
+    let _ = unsafe { RegisterRawInputDevices(&[d], std::mem::size_of::<RAWINPUTDEVICE>() as u32) };
+}
+
+/// Positive motion toward `edge` (pure, testable).
+fn push_delta(edge: Edge, dx: i32, dy: i32) -> i32 {
+    match edge {
+        Edge::Bottom => dy.max(0),
+        Edge::Top => (-dy).max(0),
+        Edge::Left => (-dx).max(0),
+        Edge::Right => dx.max(0),
+    }
+}
+
+fn accumulate_push(slot: &std::cell::Cell<(i32, Option<Instant>, bool)>, at_edge_now: bool, edge: Edge, dx: i32, dy: i32, threshold: u32) -> bool {
+    if threshold == 0 {
+        slot.set((0, None, true));
+        return at_edge_now;
+    }
+    if !at_edge_now {
+        slot.set((0, None, false));
+        return false;
+    }
+    let now = Instant::now();
+    let (mut p, last, mut open) = slot.get();
+    if last.is_some_and(|t| now.duration_since(t) > Duration::from_millis(400)) {
+        p = 0;
+    }
+    let add = push_delta(edge, dx, dy);
+    if add > 0 {
+        p = p.saturating_add(add);
+        if p >= threshold as i32 {
+            open = true;
+        }
+        slot.set((p, Some(now), open));
+    }
+    open
+}
+
+/// Reads raw mouse deltas from WM_INPUT to detect deliberate edge pushing.
+pub fn raw_mouse(lparam: LPARAM) {
+    let cfg = super::config::get();
+    let want_dock = (cfg.dock_auto_hide || cfg.dock_dodge) && cfg.dock_push > 0;
+    let want_bar = cfg.bar_auto_hide && cfg.bar_push > 0;
+    if !want_dock && !want_bar {
+        return;
+    }
+    let h = HRAWINPUT(lparam.0 as *mut _);
+    let head = std::mem::size_of::<RAWINPUTHEADER>() as u32;
+    let (dx, dy) = MOUSE_BUF.with(|buf| {
+        let mut b = buf.borrow_mut();
+        unsafe {
+            let mut n = 0u32;
+            GetRawInputData(h, RID_INPUT, None, &mut n, head);
+            if n == 0 || n > 1024 {
+                return None;
+            }
+            b.resize(n as usize / 8 + 1, 0);
+            if GetRawInputData(h, RID_INPUT, Some(b.as_mut_ptr() as *mut _), &mut n, head) != n {
+                return None;
+            }
+            let ri = &*(b.as_ptr() as *const RAWINPUT);
+            if ri.header.dwType != RIM_TYPEMOUSE.0 {
+                return None;
+            }
+            let mouse = &ri.data.mouse;
+            let flags: u16 = std::mem::transmute(mouse.usFlags);
+            if flags & 0x01 != 0 {
+                return None;
+            }
+            Some((mouse.lLastX, mouse.lLastY))
+        }
+    }).unwrap_or((0, 0));
+    if dx == 0 && dy == 0 {
+        return;
+    }
+    let mut pt = POINT::default();
+    unsafe {
+        let _ = GetCursorPos(&mut pt);
+    }
+    let here = gdi::monitor_at(pt.x, pt.y);
+    let ds = if cfg.dock_all_monitors { here } else { gdi::screen() };
+    let bs = if cfg.bar_all_monitors { here } else { gdi::screen() };
+    let mut trigger = false;
+    if want_dock {
+        let on_edge = at_edge(&ds, cfg.dock_edge, &pt, 2);
+        if DOCK_PUSH.with(|s| accumulate_push(s, on_edge, cfg.dock_edge, dx, dy, cfg.dock_push)) {
+            trigger = true;
+        }
+    }
+    if want_bar {
+        let on_edge = at_edge(&bs, cfg.bar_edge, &pt, 2);
+        if BAR_PUSH.with(|s| accumulate_push(s, on_edge, cfg.bar_edge, dx, dy, cfg.bar_push)) {
+            trigger = true;
+        }
+    }
+    if trigger {
+        wake();
+        poll();
+    }
 }
 
 /// A full-screen app came to the front of a screen (or went).
@@ -311,13 +425,18 @@ pub fn poll() {
     with_app(|a| {
         let dragging = dragging || a.topbar.dragging();
         // The bar an open panel belongs to stays as long as the panel.
-        let panel = a.quick.pres.open || a.notif.pres.open || a.calendar.open || a.topbar.flyout_open() || a.menu.open || a.power.open || a.shelf.open;
+        let panel = a.quick.pres.open || a.notif.pres.open || a.calendar.open || a.topbar.flyout_open() || a.menu.open || a.power.open || a.shelf.open || a.downloads.open;
         let host = super::screens::host().filter(|_| panel);
         let mut held = false;
         if a.dock_reveal.enabled {
             let t = gdi::px(a.taskbar.hwnd, super::taskbar::thickness() as i32);
             let shown = a.dock_reveal.t.target() > 0.5;
-            let over = at_edge(&ds, cfg.dock_edge, &pt, 2) || (shown && at_edge(&ds, cfg.dock_edge, &pt, t));
+            let on_edge = at_edge(&ds, cfg.dock_edge, &pt, 2);
+            if !on_edge && !shown {
+                DOCK_PUSH.with(|s| s.set((0, None, false)));
+            }
+            let pushed = cfg.dock_push == 0 || DOCK_PUSH.with(|s| s.get().2);
+            let over = (on_edge && (shown || pushed)) || (shown && at_edge(&ds, cfg.dock_edge, &pt, t));
             let keep = a.launcher.open || a.peek.showing() || host == Some(Host::Dock) || (shown && menu);
             let dodging = cfg.dock_dodge && !cfg.dock_auto_hide;
             let clear = dodging && !dock_blocked(a, &ds, cfg.dock_edge);
@@ -330,7 +449,12 @@ pub fn poll() {
         if a.bar_reveal.enabled {
             let t = gdi::px(a.topbar.hwnd, super::topbar::thickness() as i32);
             let shown = a.bar_reveal.t.target() > 0.5;
-            let over = at_edge(&bs, cfg.bar_edge, &pt, 2) || (shown && at_edge(&bs, cfg.bar_edge, &pt, t));
+            let on_edge = at_edge(&bs, cfg.bar_edge, &pt, 2);
+            if !on_edge && !shown {
+                BAR_PUSH.with(|s| s.set((0, None, false)));
+            }
+            let pushed = cfg.bar_push == 0 || BAR_PUSH.with(|s| s.get().2);
+            let over = (on_edge && (shown || pushed)) || (shown && at_edge(&bs, cfg.bar_edge, &pt, t));
             let keep = host == Some(Host::Bar) || (shown && menu);
             held |= dragging || (!bar_empty && keep);
             if a.bar_reveal.want(dragging || (!bar_empty && (over || keep)), cfg.bar_hide_delay, cfg.bar_instant) {
@@ -393,6 +517,15 @@ mod tests {
         let touching = RECT { left: 100, top: 100, right: 900, bottom: 1021 };
         assert!(!rects_touch(&above, &dock));
         assert!(rects_touch(&touching, &dock));
+    }
+
+    #[test]
+    fn edge_push_direction() {
+        assert_eq!(push_delta(Edge::Bottom, 0, 25), 25);
+        assert_eq!(push_delta(Edge::Bottom, 0, -25), 0);
+        assert_eq!(push_delta(Edge::Top, 0, -20), 20);
+        assert_eq!(push_delta(Edge::Left, -15, 0), 15);
+        assert_eq!(push_delta(Edge::Right, 15, 0), 15);
     }
 
     #[test]
