@@ -398,6 +398,8 @@ thread_local! {
 /// When the Windows key was tapped last, and when Ctrl+Esc was pressed (Windows' message clock; 0: never).
 static TAPPED: AtomicU32 = AtomicU32::new(0);
 static ASKED: AtomicU32 = AtomicU32::new(0);
+/// When a Hull chord using Win was last pressed or released (so an accidental Start flash is dismissed quietly).
+static CHORD_AT: AtomicU32 = AtomicU32::new(0);
 /// Windows refused the mask key since that was asked last.
 static UNMASKED: AtomicBool = AtomicBool::new(false);
 
@@ -408,6 +410,11 @@ pub fn tapped_at() -> u32 {
 /// When Ctrl+Esc last asked for Windows' Start.
 pub fn start_asked() -> Option<u32> {
     Some(ASKED.load(Ordering::Relaxed)).filter(|t| *t != 0)
+}
+
+/// When a Win chord handled by Hull last happened.
+pub fn chord_at() -> Option<u32> {
+    Some(CHORD_AT.load(Ordering::Relaxed)).filter(|t| *t != 0)
 }
 
 pub fn mask_failed() -> bool {
@@ -543,6 +550,7 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
             ASKED.store(kb.time.max(1), Ordering::Relaxed);
         }
         let cfg = Config { alt_tab: ALT_TAB.load(Ordering::Relaxed), win_keys: WIN_KEYS.load(Ordering::Relaxed), media_keys: MEDIA_KEYS.load(Ordering::Relaxed) };
+        let was_win_chord = STATE.with(|s| s.get().win_chord);
         let (next, act) = STATE.with(|s| {
             let (n, a) = step(s.get(), kb.vkCode, down, injected, cfg, RECORDING.load(Ordering::Relaxed), is_chord);
             s.set(n);
@@ -552,9 +560,18 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
             // Debugging only (HULL_KEYS_TRACE): key codes, never typed text.
             crate::log!("keys trace: vk {:#x} down {down} injected {injected} extra {:#x} -> {:?} {:?}", kb.vkCode, kb.dwExtraInfo, act, next);
         }
-        // Win with a key that stays Windows' (Win+S once it is not Hull's any more): what comes of it was asked for.
-        if down && !injected && next.win_down && !is_win(kb.vkCode) && act == Action::default() {
-            ASKED.store(kb.time.max(1), Ordering::Relaxed);
+        // Any non-Win key with Win held: Windows chords (e.g. Win+R) are left alone; Hull chords (e.g. Win+V, Win+E, Win+D)
+        // mask Start right away and record CHORD_AT so an accidental Start flash never opens Hull's launcher.
+        let mut mask_now = act.mask;
+        if down && !injected && next.win_down && !is_win(kb.vkCode) {
+            if act == Action::default() {
+                ASKED.store(kb.time.max(1), Ordering::Relaxed);
+            } else {
+                CHORD_AT.store(kb.time.max(1), Ordering::Relaxed);
+                mask_now = true;
+            }
+        } else if !down && !injected && is_win(kb.vkCode) && was_win_chord {
+            CHORD_AT.store(kb.time.max(1), Ordering::Relaxed);
         }
         if let Some(out) = act.post {
             if out == Out::WinTap {
@@ -563,7 +580,7 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
             post(out);
         }
         if !DRY_RUN.load(Ordering::Relaxed) {
-            if act.mask {
+            if mask_now {
                 send_mask();
             }
             if act.swallow {
