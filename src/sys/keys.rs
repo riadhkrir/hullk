@@ -520,6 +520,47 @@ pub fn uninstall() {
     crate::log!("keys: hook removed");
 }
 
+/// Sends a custom keyboard shortcut chord (`(mods << 16) | vk`) using `SendInput`.
+/// Used by custom trackpad/touch gestures.
+pub fn send_chord(chord: u32) {
+    let (mods, vk) = (chord & !0xFFFF, chord & 0xFFFF);
+    if vk == 0 {
+        return;
+    }
+    let key = |code: u32, up: bool| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: VIRTUAL_KEY(code as u16),
+                dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() },
+                ..Default::default()
+            },
+        },
+    };
+    let mut seq = Vec::with_capacity(10);
+    let mod_keys = [
+        (crate::ui::commands::WINKEY, VK_LWIN_),
+        (crate::ui::commands::CTRL, VK_CONTROL_),
+        (crate::ui::commands::ALT, VK_ALT_),
+        (crate::ui::commands::SHIFT, VK_SHIFT_),
+    ];
+    for &(flag, code) in &mod_keys {
+        if mods & flag != 0 {
+            seq.push(key(code, false));
+        }
+    }
+    seq.push(key(vk, false));
+    seq.push(key(vk, true));
+    for &(flag, code) in mod_keys.iter().rev() {
+        if mods & flag != 0 {
+            seq.push(key(code, true));
+        }
+    }
+    unsafe {
+        SendInput(&seq, std::mem::size_of::<INPUT>() as i32);
+    }
+}
+
 fn send_mask() {
     let down = INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(MASK_KEY), ..Default::default() } } };
     let up = INPUT {

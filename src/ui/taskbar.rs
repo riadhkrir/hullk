@@ -567,6 +567,37 @@ fn to_screen(v: &DockView, r: R) -> RECT {
 }
 
 /// Loads the custom start-button picture on a worker when the settings name one.
+/// Draws the customizable Start / topbar logo glyph inside `sr` using the user's configured style & image.
+pub fn draw_start_icon(
+    c: &mut Canvas,
+    sr: R,
+    style: &str,
+    img: Option<&std::sync::Arc<sys::image::Image>>,
+    active: bool,
+    hovered: bool,
+    g: f32,
+) {
+    let s_on = active || hovered;
+    let col = if s_on { theme::text() } else { theme::text_2() };
+    let full = |c: &mut Canvas| {
+        if s_on {
+            c.rrect(sr.x, sr.y, sr.w, sr.h, sr.w * draw::LOGO_CORNER, theme::text().alpha(if active { 0.18 } else { 0.09 }));
+        }
+    };
+    match (style, img) {
+        ("hull", _) => {
+            c.keel(sr, theme::icon());
+            full(c);
+        }
+        ("image", Some(img)) => {
+            c.image(img, sr, if img.shaped() { 0.0 } else { sr.w * draw::LOGO_CORNER }, 1.0);
+            full(c);
+        }
+        ("search", _) => c.icon(icon::SEARCH, sr.cx(), sr.cy(), g, col, 1.8),
+        _ => c.icon(icon::WINDOWS, sr.cx(), sr.cy(), g * 1.1, if active { theme::accent() } else { col }, 1.8),
+    }
+}
+
 pub fn load_start_image(c: &super::config::Config) {
     let path = c.start_image.clone();
     let have = with_app(|a| a.taskbar.start_image.as_ref().map(|(p, _)| p.clone())).flatten();
@@ -1220,32 +1251,12 @@ fn render_view(a: &mut App, vi: usize) {
             let s_on = launcher_open || hover == Some(Hit::Search);
             let press = if pressed == Some(Hit::Search) { 0.97 } else { 1.0 };
             c.with_transform(press, sr.cx(), sr.cy(), 0.0, 0.0, |c| {
-                let col = if s_on { theme::text() } else { theme::text_2() };
                 let g = (tile_max * 0.5).round();
-                // Hull's logo and the user's picture fill the whole tile; open or hovered, a lighter wash.
-                let full = |c: &mut Canvas| {
-                    if s_on {
-                        c.rrect(sr.x, sr.y, sr.w, sr.h, sr.w * draw::LOGO_CORNER, theme::text().alpha(if launcher_open { 0.18 } else { 0.09 }));
-                    }
-                };
-                match (cfg.start_button.as_str(), &start_img) {
-                    ("hull", _) => {
-                        c.keel(sr, theme::icon());
-                        full(c);
-                    }
-                    ("image", Some(img)) => {
-                        c.image(img, sr, if img.shaped() { 0.0 } else { sr.w * draw::LOGO_CORNER }, 1.0);
-                        full(c);
-                    }
-                    (b, _) => {
-                        c.rrect(sr.x, sr.y, sr.w, sr.h, draw::dock_round(sr.w), if launcher_open { theme::fill_sel().alpha(OPEN) } else if s_on { theme::fill_hover() } else { theme::fill() });
-                        if b == "search" {
-                            c.icon(icon::SEARCH, sr.cx(), sr.cy(), g, col, 1.8);
-                        } else {
-                            c.icon(icon::WINDOWS, sr.cx(), sr.cy(), g * 1.1, if launcher_open { theme::accent() } else { col }, 1.8);
-                        }
-                    }
+                let style = cfg.start_button.as_str();
+                if !matches!(style, "hull" | "image") || (style == "image" && start_img.is_none()) {
+                    c.rrect(sr.x, sr.y, sr.w, sr.h, draw::dock_round(sr.w), if launcher_open { theme::fill_sel().alpha(OPEN) } else if s_on { theme::fill_hover() } else { theme::fill() });
                 }
+                draw_start_icon(c, sr, style, start_img.as_ref(), launcher_open, hover == Some(Hit::Search), g);
             });
             hits.push((sr, Hit::Search));
         }
@@ -1990,7 +2001,12 @@ fn on_mail() {
             Mail::Power(m) => super::quick::on_power(m),
             Mail::StartImage(path, img) => with_app(|a| {
                 a.taskbar.start_image = img.map(|i| (path, i));
-                gdi::invalidate(a.taskbar.hwnd);
+                for v in &a.taskbar.views {
+                    gdi::invalidate(v.hwnd);
+                }
+                for v in &a.topbar.views {
+                    gdi::invalidate(v.hwnd);
+                }
             })
             .unwrap_or(()),
             Mail::Media(m) => super::quick::on_media(m),

@@ -477,6 +477,14 @@ pub fn bindings(c: &Config) -> Vec<(u32, &'static str)> {
         if cmd.id == "clipboard" && !c.clipboard_history {
             continue;
         }
+        if (cmd.id == "overview" && !c.take_overview)
+            || (cmd.id == "search" && !c.take_launcher)
+            || (cmd.id == "control" && !c.take_control)
+            || (cmd.id == "notifications" && !c.take_notif_panel)
+            || (cmd.id == "power-menu" && !c.take_power_menu)
+        {
+            continue;
+        }
         for k in keys_of(c, cmd) {
             if !out.iter().any(|o| o.0 == k) {
                 out.push((k, cmd.id));

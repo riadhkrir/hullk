@@ -136,6 +136,8 @@ pub enum Hit {
     Live(&'static str),
     /// One of the items that tell something (see `extras`).
     Extra(&'static str),
+    /// Customizable left logo (Apple-style menu opening power_menu).
+    Logo,
     /// Where dragged files wait (see `shelf`).
     Shelf,
 }
@@ -162,6 +164,7 @@ pub fn item_of(hit: Hit) -> Option<&'static str> {
         Hit::Awake => "awake",
         Hit::Net | Hit::Sound | Hit::Battery => "status",
         Hit::Bell => "bell",
+        Hit::Logo => "logo",
         Hit::Shelf => "shelf",
         Hit::App => "app",
         Hit::Ctl(id) | Hit::Slide(id) | Hit::Extra(id) => id,
@@ -183,6 +186,7 @@ pub fn icon_of(item: &str) -> &'static str {
         "awake" => icon::CUP,
         "status" => icon::CONTROLS,
         "bell" => icon::BELL,
+        "logo" => icon::WINDOWS,
         "shelf" => icon::SHELF,
         "wifi" => icon::WIFI,
         "bluetooth" => icon::BLUETOOTH,
@@ -670,6 +674,10 @@ pub struct Ctx {
     bright: Option<u8>,
     /// The shelf, when it is an item here.
     shelf: Option<super::shelf::Tile>,
+    /// Cached custom start/logo image (shared with the dock).
+    start_img: Option<std::sync::Arc<sys::image::Image>>,
+    /// Whether the power menu is open.
+    power_open: bool,
 }
 
 impl Ctx {
@@ -1019,7 +1027,7 @@ fn width_of(item: &str, cx: &Ctx) -> f32 {
             let b = bat(cx).map(|(p, _)| 4.0 + 22.0 + 5.0 + draw::measure(&format!("{p}%"), &bat_text())).unwrap_or(0.0);
             8.0 + 26.0 + 26.0 + b + 8.0
         }
-        "bell" | "shelf" => cx.one(),
+        "logo" | "bell" | "shelf" => cx.one(),
         "volume" | "brightness" if !v && cx.size(item) == Size::Large => 30.0 + SLIDER + 8.0 + draw::measure("100%", &word_t()) + 8.0,
         name if ctl_id(name).is_some() => worded(name),
         name if extras::is_mine(name) => extra_width(name, cx),
@@ -1281,6 +1289,17 @@ fn draw_item(c: &mut draw::Canvas, item: &str, x: f32, w: f32, cc: f32, cx: &Ctx
             });
             hits.push((slot, h));
         }
+        "logo" => {
+            let (hv, pr) = is(Hit::Logo);
+            let style = if cx.cfg.start_button == "none" { "windows" } else { cx.cfg.start_button.as_str() };
+            let side = slot.w.min(slot.h);
+            let sz = (side - 8.0).clamp(16.0, 22.0);
+            let sr = R::new(slot.cx() - sz / 2.0, slot.cy() - sz / 2.0, sz, sz);
+            button(c, cx, slot, hv, pr, cx.power_open, |c| {
+                super::taskbar::draw_start_icon(c, sr, style, cx.start_img.as_ref(), cx.power_open, hv, sz * 0.78);
+            });
+            hits.push((slot, Hit::Logo));
+        }
         "bell" => {
             let (hv, pr) = is(Hit::Bell);
             button(c, cx, slot, hv, pr, cx.notif_open, |c| {
@@ -1403,6 +1422,8 @@ pub fn item_ctx(a: &mut App, hover: Option<Hit>, pressed: Option<Hit>, on_dock: 
         tells: extras::ITEMS.iter().filter(|i| cfg.zone_of(i).is_some_and(|z| (z > 2) == on_dock)).map(|i| (*i, a.extras.tell(i, cfg.clock_24h))).collect(),
         bright: a.taskbar.brightness,
         shelf: cfg.zone_of("shelf").filter(|z| (*z > 2) == on_dock).map(|_| super::shelf::item(a)),
+        start_img: a.taskbar.start_image.as_ref().filter(|(p, _)| *p == cfg.start_image).map(|(_, i)| i.clone()),
+        power_open: a.power.open,
         cfg,
     }
 }
@@ -1727,6 +1748,7 @@ pub fn battery(c: &mut draw::Canvas, x: f32, cy: f32, percent: u8, b: Battery) {
 }
 
 /// A strip's corner, slid `off` pixels past its edge. Pure.
+#[cfg(test)]
 pub fn slid(r: RECT, edge: Edge, off: i32) -> (i32, i32) {
     match edge {
         Edge::Top => (r.left, r.top - off),
@@ -1841,6 +1863,7 @@ pub fn say(a: &App, hit: Hit) -> (String, &'static str) {
         }
         Hit::Bell => ("Notifications".into(), "notifications"),
         Hit::Search => ("Rechercher".into(), "search"),
+        Hit::Logo => ("Menu Système".into(), "power-menu"),
         Hit::Shelf => ("Étagère".into(), "shelf"),
         Hit::Media => ("Lecture / pause".into(), "play"),
         Hit::Clock => ("Calendrier".into(), "calendar"),
@@ -1913,6 +1936,7 @@ pub fn item_click(from: HWND, hit: Hit, r: RECT, right: bool, double: bool, on_d
                 open_flyout(super::screens::panel_anchor(&["tray"]), true);
             }
         }
+        Hit::Logo if !right => super::power_menu::toggle(None),
         Hit::Shelf if right => super::shelf::tile_menu(super::screens::panel_anchor(&[])),
         Hit::Shelf => super::shelf::toggle(),
         _ if right => super::item_menu::for_item(item_of(hit).unwrap_or("tray"), super::screens::panel_anchor(&[])),

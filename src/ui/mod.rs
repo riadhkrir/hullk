@@ -505,6 +505,7 @@ pub fn shutdown() {
     if with_app(|a| a.opts.hide_taskbar || a.opts.banners || a.mode == Mode::Shell).unwrap_or(true) {
         sys::shell_hide::stop();
         sys::touchpad::restore();
+        sys::desktop_icons::restore();
     }
     sys::shell_hide::hide_osd(false);
     // While Direct2D is still there: left to the end of the process, the windows' pictures went after Direct3D had begun to,
@@ -715,6 +716,11 @@ fn on_swipe(n: usize, dir: sys::touchpad::Dir) {
         }
         // Open already (the same way twice): it stays.
         id if commands::is_open(id) == Some(true) => {}
+        id if id.starts_with("keys:") => {
+            if let Some(chord) = id.strip_prefix("keys:").and_then(commands::parse_chord) {
+                sys::keys::send_chord(chord);
+            }
+        }
         id => {
             HELD.with(|h| h.set(["volume-up", "volume-down"].into_iter().find(|v| *v == id).unwrap_or("")));
             commands::run(id);
@@ -748,6 +754,10 @@ pub fn on_fingers(n: usize) {
     crate::log!("trackpad: {n} fingers: {what}{}", if was { " (was open)" } else { "" });
     // Open when the fingers landed and closed by the press itself: that was the closing.
     if what == "none" || (was && commands::is_open(&what) == Some(false)) {
+        return;
+    }
+    if let Some(chord) = what.strip_prefix("keys:").and_then(commands::parse_chord) {
+        sys::keys::send_chord(chord);
         return;
     }
     commands::run(&what);
@@ -1022,6 +1032,58 @@ pub fn place_bars() {
     }
     // The other screens' docks and bars: made, taken away or placed again.
     screens::sync();
+    sync_desktop_icon_space();
+}
+
+/// Keeps desktop icons below the top bar on every monitor displaying it, following the bar's current height.
+pub fn sync_desktop_icon_space() {
+    if !with_app(|a| a.opts.use_config && (a.opts.hide_taskbar || a.mode == Mode::Shell)).unwrap_or(false) {
+        return;
+    }
+    let c = config::get();
+    let (_, bar_empty) = config::empty();
+    let want_top = c.bar_desktop_space && !c.bar_auto_hide && !bar_empty && c.bar_edge == config::Edge::Top;
+    if !want_top {
+        sys::desktop_icons::restore();
+        return;
+    }
+    let bar_h = topbar::thickness() as i32;
+    let dock_h = taskbar::thickness() as i32;
+    let dock_res = c.dock_reserves();
+    let mons = gdi::monitors();
+    if mons.is_empty() {
+        return;
+    }
+    let main_scr = gdi::screen();
+    let bar_hwnds: Vec<(RECT, HWND)> = with_app(|a| a.topbar.views.iter().map(|v| (v.monitor, v.hwnd)).collect()).unwrap_or_default();
+    let dock_hwnds: Vec<(RECT, HWND)> = with_app(|a| a.taskbar.views.iter().map(|v| (v.monitor, v.hwnd)).collect()).unwrap_or_default();
+    let fallback = with_app(|a| a.topbar.hwnd).unwrap_or_default();
+    let areas: Vec<RECT> = mons
+        .into_iter()
+        .map(|mut m| {
+            let orig = m;
+            let has_bar = c.bar_all_monitors || taskbar::same(&orig, &main_scr);
+            if has_bar {
+                let bh = bar_hwnds.iter().find(|(mr, _)| taskbar::same(mr, &orig)).map(|(_, h)| *h).unwrap_or(fallback);
+                let dpi_px = gdi::px(bh, bar_h);
+                m.top = (m.top + dpi_px).min(m.bottom);
+            }
+            let has_dock = dock_res && (c.dock_all_monitors || taskbar::same(&orig, &main_scr));
+            if has_dock {
+                let dh = dock_hwnds.iter().find(|(mr, _)| taskbar::same(mr, &orig)).map(|(_, h)| *h).unwrap_or(fallback);
+                let dp = gdi::px(dh, dock_h);
+                match c.dock_edge {
+                    config::Edge::Top => m.top = (m.top + dp).min(m.bottom),
+                    config::Edge::Bottom => m.bottom = (m.bottom - dp).max(m.top),
+                    config::Edge::Left => m.left = (m.left + dp).min(m.right),
+                    config::Edge::Right => m.right = (m.right - dp).max(m.left),
+                }
+            }
+            m
+        })
+        .collect();
+    // Apply on a worker thread only when changed so the UI thread never blocks on Explorer.
+    spawn("hull-desktop-icons", move || sys::desktop_icons::apply(&areas));
 }
 
 /// Nothing shows on the dock now.
@@ -1053,7 +1115,7 @@ pub fn beside_other(s: RECT, dock: bool, hwnd: HWND) -> RECT {
     let c = config::get();
     let (dock_empty, bar_empty) = config::empty();
     let (me, other) = if dock { (c.dock_edge, c.bar_edge) } else { (c.bar_edge, c.dock_edge) };
-    let (hidden, everywhere, t) = if dock { (c.bar_auto_hide || bar_empty, c.bar_all_monitors, topbar::thickness()) } else { (c.dock_auto_hide || c.dock_dodge || dock_empty, c.dock_all_monitors, taskbar::thickness()) };
+    let (hidden, everywhere, t) = if dock { (c.bar_auto_hide || c.bar_dodge || bar_empty, c.bar_all_monitors, topbar::thickness()) } else { (c.dock_auto_hide || c.dock_dodge || dock_empty, c.dock_all_monitors, taskbar::thickness()) };
     if !me.vertical() || other.vertical() || hidden || !(everywhere || taskbar::same(&s, &gdi::screen())) {
         return s;
     }
@@ -1122,6 +1184,7 @@ pub fn apply_config(c: &config::Config, first: bool) {
         place_bars();
     }
     taskbar::load_start_image(c);
+    shelf::load_image(c);
     // Clipboard history switched on or off. Off, nothing new is kept; what was kept stays until it is deleted.
     thread_local! {
         static CLIP: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
@@ -1167,6 +1230,7 @@ pub fn apply_config(c: &config::Config, first: bool) {
         set_app_icon(h);
     }
     with_app(|a| a.topbar.layout_changed());
+    sync_desktop_icon_space();
     // Where the pop-ups go may have changed: put away what shows, the next one goes to its new place.
     popup::clear();
     redraw_all();

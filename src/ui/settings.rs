@@ -208,6 +208,8 @@ pub struct State {
     fonts: Vec<String>,
     /// The command whose new shortcut is awaited, and what was said about the last one.
     recording: Option<&'static str>,
+    /// Trackpad gesture key currently awaiting a custom keyboard shortcut.
+    recording_gesture: Option<&'static str>,
     key_note: Option<(&'static str, String)>,
     drag: Option<Drag>,
     /// The settings before a slider or a colour began to be dragged.
@@ -299,6 +301,7 @@ impl Settings {
                 ask_delete: false,
                 fonts: Vec::new(),
                 recording: None,
+                recording_gesture: None,
                 key_note: None,
                 drag: None,
                 before: None,
@@ -617,6 +620,16 @@ fn act(c: Ctl) {
             let on = sign_in_enabled();
             with(|s| s.sign_in = on);
         }
+        Ctl::Toggle("bar_logo") => {
+            apply(|c| {
+                if c.zone_of("logo").is_some() {
+                    c.place_item("logo", None);
+                } else {
+                    c.place_item("logo", Some((0, 0)));
+                }
+            });
+            super::apply_layout_change();
+        }
         Ctl::Toggle(key) => apply(|c| model::flip(c, key)),
         Ctl::Seg(key, i) => {
             if model::seg_value(&config::get(), key) != i {
@@ -786,6 +799,7 @@ fn act(c: Ctl) {
         Ctl::Button("win_keys_on") => apply(|c| c.take_win_keys = true),
         Ctl::Button("choose_image") => choose_image(),
         Ctl::Button("choose_start_app") => choose_start_app(),
+        Ctl::Button("choose_shelf_image") => choose_shelf_image(),
         Ctl::Button("restart") => restart(&["settings"]),
         Ctl::Button("quit") => super::quit(),
         Ctl::Button("update") => super::update::press(),
@@ -865,10 +879,27 @@ fn below(what: Ctl) -> Option<(i32, i32)> {
 fn pick_menu(key: &'static str) {
     let Some((x, y)) = below(Ctl::Pick(key)) else { return };
     let now = model::pick_value(&config::get(), key);
-    let e = GESTURES.iter().enumerate().map(|(i, g)| Entry::choice(i as u32 + 1, commands::find(g.0).map(|c| c.icon).unwrap_or(icon::CLOSE), g.1, g.0 == now)).collect();
+    let mut e: Vec<Entry> = GESTURES.iter().enumerate().map(|(i, g)| Entry::choice(i as u32 + 1, commands::find(g.0).map(|c| c.icon).unwrap_or(icon::CLOSE), g.1, g.0 == now)).collect();
+    e.push(Entry::Sep);
+    let custom_id = GESTURES.len() as u32 + 1;
+    let custom_label = if let Some(k) = now.strip_prefix("keys:") {
+        format!("Raccourci personnalisé ({k})…")
+    } else {
+        "Raccourci clavier personnalisé…".to_string()
+    };
+    e.push(Entry::choice(custom_id, icon::KEYBOARD, &custom_label, now.starts_with("keys:")));
     let swipe = config::SWIPES.iter().find(|s| s.key == key);
     let title = swipe.map(|s| s.label).unwrap_or(if key == "three_click" { "Tap à 3 doigts" } else { "Tap à 4 doigts" });
     let pick = move |id: u32| {
+        if id == custom_id {
+            with(|s| {
+                s.recording = None;
+                s.recording_gesture = Some(key);
+                s.key_note = None;
+            });
+            crate::sys::keys::record(true);
+            return;
+        }
         let v = GESTURES[(id as usize).saturating_sub(1).min(GESTURES.len() - 1)].0.to_string();
         apply(|c| *model::pick_mut(c, key) = v);
     };
@@ -1162,6 +1193,14 @@ fn choose_folder() {
 }
 
 /// A file dialog for the start-button picture.
+fn choose_shelf_image() {
+    let Some(path) = dialog(w!("Image de l'étagère"), false) else { return };
+    apply(|c| {
+        c.dock_shelf_image = path;
+        c.dock_shelf_style = "image".into();
+    });
+}
+
 fn choose_image() {
     let Some(path) = dialog(w!("Start button image"), false) else { return };
     apply(|c| {
@@ -1226,7 +1265,9 @@ fn dialog(title: windows::core::PCWSTR, folder: bool) -> Option<String> {
 fn stop_recording() {
     crate::sys::keys::record(false);
     with_app(|a| {
-        if a.settings.s.recording.take().is_some() {
+        let r1 = a.settings.s.recording.take().is_some();
+        let r2 = a.settings.s.recording_gesture.take().is_some();
+        if r1 || r2 {
             gdi::invalidate(a.settings.hwnd);
         }
         a.settings.s.key_note = None;
@@ -1235,6 +1276,25 @@ fn stop_recording() {
 
 /// The keys pressed while a shortcut was awaited (from the keyboard layer, or this window when that is off).
 pub fn recorded(chord: u32) {
+    if let Some(gkey) = with_app(|a| a.settings.s.recording_gesture).flatten() {
+        if chord == 0x1B {
+            return stop_recording();
+        }
+        if chord == 0x08 || chord == 0x2E {
+            stop_recording();
+            apply(|c| *model::pick_mut(c, gkey) = "none".into());
+            return;
+        }
+        if let Some(why) = commands::refuse(chord) {
+            super::island::hint(icon::WARN, why);
+            return;
+        }
+        stop_recording();
+        let name = commands::chord_name(chord);
+        apply(|c| *model::pick_mut(c, gkey) = format!("keys:{name}"));
+        super::island::hint(icon::KEYBOARD, format!("Geste assigné : {name}"));
+        return;
+    }
     let Some(id) = with_app(|a| a.settings.s.recording).flatten() else { return };
     let note = |id: &'static str, t: String| {
         with(|s| s.key_note = Some((id, t)));
@@ -1687,7 +1747,7 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             LRESULT(0)
         }
         // Waiting for a shortcut, with no keyboard layer to hear it (Windows keeps its keys): what this window hears.
-        WM_KEYDOWN | WM_SYSKEYDOWN if with_app(|a| a.settings.s.recording.is_some()).unwrap_or(false) => {
+        WM_KEYDOWN | WM_SYSKEYDOWN if with_app(|a| a.settings.s.recording.is_some() || a.settings.s.recording_gesture.is_some()).unwrap_or(false) => {
             let vk = wparam.0 as u32;
             if !crate::sys::keys::running() && !matches!(vk, 0x10..=0x12 | 0x5B | 0x5C) {
                 let held = |k: i32, m: u32| if unsafe { GetKeyState(k) } < 0 { m } else { 0 };

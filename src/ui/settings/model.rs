@@ -59,7 +59,7 @@ pub const ADDS: [(&str, &[&str]); 4] = [
     ("Votre journée", &["clock", "weather", "event", "timer", "todo", "media"]),
     ("Ce PC", &["cpu", "memory", "network", "disk", "in-use", "limits"]),
     ("Interrupteurs", &["wifi", "bluetooth", "volume", "brightness", "dnd", "dark", "nightlight", "awake", "airplane", "mic", "mixer", "keyboard", "hotspot", "project", "cast", "screenshot", "record", "color-picker", "lock"]),
-    ("Éléments Hull", &["search", "status", "bell", "tray", "shelf", "desktops", "app", "island"]),
+    ("Éléments Hull", &["logo", "search", "status", "bell", "tray", "shelf", "desktops", "app", "island"]),
 ];
 
 /// A page by its id, or by the one it had.
@@ -247,6 +247,8 @@ pub fn toggle_value(c: &Config, key: &str, sign_in: bool) -> bool {
         "dock_all_monitors" => c.dock_all_monitors,
         "bar_all_monitors" => c.bar_all_monitors,
         "bar_reserve" => c.bar_reserve,
+        "bar_desktop_space" => c.bar_desktop_space,
+        "bar_logo" => c.zone_of("logo").is_some(),
         "reduce_motion" => c.reduce_motion,
         "takeover" => c.takeover,
         "sign_in" => sign_in,
@@ -255,6 +257,11 @@ pub fn toggle_value(c: &Config, key: &str, sign_in: bool) -> bool {
         "clipboard_history" => c.clipboard_history,
         "auto_update" => c.auto_update,
         "take_alt_tab" => c.take_alt_tab,
+        "take_overview" => c.take_overview,
+        "take_launcher" => c.take_launcher,
+        "take_control" => c.take_control,
+        "take_notif_panel" => c.take_notif_panel,
+        "take_power_menu" => c.take_power_menu,
         "take_win_keys" => c.take_win_keys,
         "take_banners" => c.take_banners,
         "take_osd" => c.take_osd,
@@ -283,12 +290,18 @@ pub fn flip(c: &mut Config, key: &str) {
         "dock_all_monitors" => &mut c.dock_all_monitors,
         "bar_all_monitors" => &mut c.bar_all_monitors,
         "bar_reserve" => &mut c.bar_reserve,
+        "bar_desktop_space" => &mut c.bar_desktop_space,
         "reduce_motion" => &mut c.reduce_motion,
         "takeover" => &mut c.takeover,
         "dnd" => &mut c.dnd,
         "clipboard_history" => &mut c.clipboard_history,
         "auto_update" => &mut c.auto_update,
         "take_alt_tab" => &mut c.take_alt_tab,
+        "take_overview" => &mut c.take_overview,
+        "take_launcher" => &mut c.take_launcher,
+        "take_control" => &mut c.take_control,
+        "take_notif_panel" => &mut c.take_notif_panel,
+        "take_power_menu" => &mut c.take_power_menu,
         "take_win_keys" => &mut c.take_win_keys,
         "take_banners" => &mut c.take_banners,
         "take_osd" => &mut c.take_osd,
@@ -330,6 +343,7 @@ pub fn seg_options(key: &str) -> &'static [&'static str] {
         "start_action" => &["Recherche", "Vue tâches", "Centre", "Réglages", "Presse-p.", "Appli…"],
         "dock_size" | "bar_size" => &["Petit", "Moyen", "Grand"],
         "dock_shelf" => &["Si besoin", "Toujours", "Non"],
+        "dock_shelf_style" => &["Bac", "Point", "Dossier", "Plus", "Transp.", "Image"],
         "start_button" => &["Windows", "Loupe", "Hull", "Image", "Aucun"],
         "tray" => &["Choix Windows", "Toutes"],
         "text_size" => &["90%", "100%", "110%", "120%"],
@@ -364,6 +378,7 @@ fn set_delay(instant: &mut bool, ms: &mut u32, i: usize) {
 const NOTE_POS: [&str; 3] = ["top", "top-right", "bottom-right"];
 const ALIGN: [&str; 3] = ["start", "center", "end"];
 const SHELF: [&str; 3] = ["auto", "always", "off"];
+const SHELF_STYLE: [&str; 6] = ["tray", "dot", "folder", "plus", "transparent", "image"];
 const PICK_LEFT: [&str; 3] = ["copy", "both", "values"];
 const PICK_RIGHT: [&str; 3] = ["values", "copy", "cancel"];
 const DOCK_SIZE: [&str; 3] = ["small", "medium", "large"];
@@ -433,6 +448,7 @@ pub fn seg_value(c: &Config, key: &str) -> usize {
         "bar_delay" => delay_value(c.bar_instant, c.bar_hide_delay),
         "dock_size" => of(&c.dock_size, &DOCK_SIZE, 1),
         "dock_shelf" => of(&c.dock_shelf, &SHELF, 0),
+        "dock_shelf_style" => of(&c.dock_shelf_style, &SHELF_STYLE, 0),
         "picker_format" => of(&c.picker_format, &FORMATS, 0),
         "picker_left" => of(&c.picker_left, &PICK_LEFT, 0),
         "picker_right" => of(&c.picker_right, &PICK_RIGHT, 0),
@@ -480,6 +496,7 @@ pub fn set_seg(c: &mut Config, key: &str, i: usize) {
         "bar_delay" => set_delay(&mut c.bar_instant, &mut c.bar_hide_delay, i),
         "dock_size" => c.dock_size = DOCK_SIZE[i.min(2)].into(),
         "dock_shelf" => c.dock_shelf = SHELF[i.min(2)].into(),
+        "dock_shelf_style" => c.dock_shelf_style = SHELF_STYLE[i.min(5)].into(),
         "picker_format" => c.picker_format = FORMATS[i.min(3)].into(),
         "picker_left" => c.picker_left = PICK_LEFT[i.min(2)].into(),
         "picker_right" => c.picker_right = PICK_RIGHT[i.min(2)].into(),
@@ -645,6 +662,7 @@ pub fn reset(c: &mut Config, what: What) {
         k if !seg_options(k).is_empty() => set_seg(c, k, seg_value(&d, k)),
         // The two that are not in the file are never "changed".
         "sign_in" | "cli_path" => {}
+        "bar_logo" => c.place_item("logo", d.zone_of("logo").map(|z| (z, 0))),
         k if toggle_value(c, k, false) != toggle_value(&d, k, false) => flip(c, k),
         _ => {}
     }
@@ -735,6 +753,11 @@ fn dock_rows(c: &Config, st: &State, pins: &[String]) -> Vec<Row> {
     }
     v.push(set(Kind::Place, "shelf", "Déplacer l'étagère vers", "Affiche l'étagère en permanence dans la barre ou le dock.", "shelf item add button place move"));
     if placed || c.dock_shelf != "off" {
+        v.push(seg("dock_shelf_style", "Icône à vide", "Choisit l'apparence de l'étagère lorsqu'elle est vide (ou Transparente pour la masquer au repos).", "shelf icon transparent hidden dot folder plus image"));
+        if c.dock_shelf_style == "image" {
+            let name = if c.dock_shelf_image.is_empty() { "PNG, JPEG, ICO ou BMP.".to_string() } else { util::file_name(&c.dock_shelf_image).to_string() };
+            v.push(set(Kind::Button("Choisir…"), "choose_shelf_image", "Image de l'étagère", name, "shelf image logo custom"));
+        }
         v.push(toggle("dock_shelf_keep", "Conserver après glisser-déposer", "Laisse les fichiers sur l'étagère quand vous les faites glisser ailleurs.", "shelf drop zone files copy stay"));
     }
     v.push(Row::Head("Applis épinglées"));
@@ -782,10 +805,14 @@ fn bar_rows(c: &Config, st: &State) -> Vec<Row> {
             v.push(seg("bar_push", "Pression au bord", "Force à exercer avec la souris sur le bord pour réafficher la barre.", "push pressure edge reveal mac gnome"));
         }
         v.push(toggle("bar_reserve", "Réserver l'espace", "Les fenêtres s'arrêtent sous la barre. Désactivé : elle flotte au-dessus.", "take up space reserve float maximised"));
+        if c.bar_edge == config::Edge::Top {
+            v.push(toggle("bar_desktop_space", "Marge icônes du bureau", "Empêche les icônes du bureau de passer sous la barre supérieure (suit sa taille).", "desktop icons margin top space"));
+        }
     }
     v.push(seg("bar_style", "Forme", "Style visuel de la barre supérieure.", "style islands bar floating hanging notch clear transparent look"));
     v.push(seg("bar_size", "Taille", "Hauteur et échelle de la barre supérieure.", "height thick small large text icons"));
     v.push(toggle("bar_all_monitors", "Sur tous les écrans", "Affiche la barre sur chaque écran.", "monitor display multiple"));
+    v.push(toggle("bar_logo", "Logo à gauche (menu Pomme)", "Affiche le logo du bouton Démarrer à gauche de la barre ; le clic gauche ouvre le menu d'alimentation.", "logo apple menu topbar start power"));
     v.push(Row::Head("Apparence de la barre"));
     v.push(seg("bar_corners", "Coins", "Arrondi des coins propre à la barre supérieure.", "corners round sharp soft topbar look"));
     v.push(seg("bar_glass", "Transparence", "Effet verre propre à la barre supérieure.", "glass transparency opacity topbar look"));
@@ -972,8 +999,13 @@ pub fn rows(page: usize, dock: bool, c: &Config, st: &State, pins: &[String]) ->
                 "take over takeover explorer taskbar replace",
             )];
             if c.takeover {
-                v.push(Row::Head("Éléments remplacés"));
+                v.push(Row::Head("Fonctionnalités remplacées (décocher = Windows natif)"));
                 v.push(toggle("take_alt_tab", "Alt+Tab", "Sélecteur de fenêtres Hull avec aperçus en direct.", "switcher windows"));
+                v.push(toggle("take_overview", "Vue des tâches (Win+Tab)", "Aperçus en direct et glisser-déposer. Décoché : Task View natif Windows.", "task view overview win+tab native"));
+                v.push(toggle("take_launcher", "Recherche / Démarrer (Win)", "Ouvre la recherche unifiée Hull. Décoché : menu Démarrer Windows.", "search launcher start win native"));
+                v.push(toggle("take_control", "Centre de contrôle (Win+A)", "Panneau rapide Hull. Décoché : centre de contrôle Windows.", "control centre quick actions native"));
+                v.push(toggle("take_notif_panel", "Panneau notifications (Win+N)", "Historique des notifications Hull. Décoché : centre de notifications Windows.", "notifications panel native"));
+                v.push(toggle("take_power_menu", "Menu d'alimentation (Win+X)", "Menu système Hull. Décoché : menu Win+X Windows.", "power menu win+x native"));
                 v.push(toggle("take_win_keys", "Raccourcis touche Windows", "Gère Win et les raccourcis assignés à Hull.", "keyboard start"));
                 v.push(toggle("take_banners", "Bannières de notification", "Affiche les notifications avec le style de Hull.", "toast"));
                 v.push(toggle("take_osd", "Bandeaux volume et luminosité", "Remplace les indicateurs Windows par ceux de Hull.", "osd"));
@@ -1058,6 +1090,15 @@ fn find_in(q: &str, deep: bool, c: &Config, st: &State, pins: &[String]) -> Vec<
     out
 }
 
+/// Human-readable label for a trackpad gesture value (built-in id or `"keys:<chord>"`).
+pub fn gesture_label(id: &str) -> String {
+    if let Some(k) = id.strip_prefix("keys:") {
+        format!("Raccourci : {k}")
+    } else {
+        config::GESTURES.iter().find(|g| g.0 == id).map(|g| g.1).unwrap_or("Rien").to_string()
+    }
+}
+
 /// "discord.exe" → "Discord".
 pub fn pretty_program(p: &str) -> String {
     let stem = p.trim_end_matches(".exe");
@@ -1069,13 +1110,13 @@ pub fn pretty_program(p: &str) -> String {
 mod tests {
     use super::*;
 
-    const SETTINGS: [&str; 94] = [
+    const SETTINGS: [&str; 101] = [
         "limit_emails", "dock_attention", "wallpaper_colours", "glass", "search_everywhere", "search_web", "fahrenheit", "remind", "island_timer", "island_event", "island_in-use", "island_media", "island_codes", "island_shots", "island_agents",
         "accent", "background", "foreground", "icon_color", "font", "mono_font", "text_size", "clock_24h", "corners", "reduce_motion", "dock_edge", "dock_auto_hide", "dock_dodge", "dock_extras", "dock_extras_style", "dock_push", "bar_push", "dock_delay", "dock_reserve", "dock_style", "dock_align",
         "dock_bg", "dock_fg", "dock_accent", "dock_glass", "dock_corners", "start_action",
-        "dock_all_monitors", "dock_windows", "dock_apps", "dock_hide_minimized", "dock_shelf", "dock_shelf_keep", "dock_size", "dock_magnify", "dock_previews", "dock_preview_minimized", "start_button", "tray", "bar_edge", "bar_auto_hide", "bar_dodge", "bar_delay", "bar_reserve", "bar_style", "bar_size", "bar_all_monitors", "dnd", "note_pos",
+        "dock_all_monitors", "dock_windows", "dock_apps", "dock_hide_minimized", "dock_shelf", "dock_shelf_style", "dock_shelf_keep", "dock_size", "dock_magnify", "dock_previews", "dock_preview_minimized", "start_button", "tray", "bar_edge", "bar_auto_hide", "bar_dodge", "bar_delay", "bar_reserve", "bar_desktop_space", "bar_style", "bar_size", "bar_all_monitors", "dnd", "note_pos",
         "bar_bg", "bar_fg", "bar_accent", "bar_glass", "bar_corners",
-        "osd_pos", "three_click", "four_click", "three_left", "three_right", "three_up", "three_down", "four_left", "four_right", "four_up", "four_down", "takeover", "take_alt_tab", "take_win_keys", "take_banners", "take_osd", "clipboard_history", "clipboard_items", "clipboard_days", "picker_format", "picker_left", "picker_right", "auto_update", "sign_in", "cli_path",
+        "osd_pos", "three_click", "four_click", "three_left", "three_right", "three_up", "three_down", "four_left", "four_right", "four_up", "four_down", "takeover", "take_alt_tab", "take_overview", "take_launcher", "take_control", "take_notif_panel", "take_power_menu", "take_win_keys", "take_banners", "take_osd", "clipboard_history", "clipboard_items", "clipboard_days", "picker_format", "picker_left", "picker_right", "auto_update", "sign_in", "cli_path",
     ];
 
     /// Every setting as it is not when it comes.

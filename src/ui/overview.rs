@@ -7,6 +7,7 @@
 //! the window is as large as the screen.
 
 use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+use windows::Win32::UI::Input::KeyboardAndMouse::{ReleaseCapture, SetCapture};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 use super::anim::{self, Curve, Tween};
@@ -27,6 +28,7 @@ enum Hit {
     Card(usize),
     Close(usize),
     Desktop(usize),
+    Monitor(usize),
 }
 
 pub struct Overview {
@@ -47,13 +49,43 @@ pub struct Overview {
     ways: Vec<(HWND, RECT, RECT)>,
     /// The window that was in front.
     before: HWND,
+    /// All connected monitors (screen coordinates) for dragging windows between displays.
+    monitors: Vec<RECT>,
+    /// Pointer-down origin on a card `(index, px_x, px_y)` before drag threshold is crossed.
+    drag_start: Option<(usize, i32, i32)>,
+    /// Index of the card currently being dragged.
+    dragging: Option<usize>,
+    /// Current pointer position in DIPs while dragging.
+    drag_pt: (f32, f32),
+    /// Desktop or monitor chip currently hovered as drop target.
+    drop_target: Option<Hit>,
 }
 
 impl Overview {
     pub fn create() -> Overview {
         let class = gdi::register_class("HullOverview", Some(proc_));
         let hwnd = draw::layered_popup(class, WS_EX_TOPMOST | WS_EX_TOOLWINDOW);
-        Overview { hwnd, open: false, items: Vec::new(), sel: 0, hover: None, hits: Vec::new(), surf: Surface::new(hwnd), thumbs: Thumbs::default(), sizes: Vec::new(), desktops: (1, 0), t: Tween::new(0.0), flying: false, ways: Vec::new(), before: HWND::default() }
+        Overview {
+            hwnd,
+            open: false,
+            items: Vec::new(),
+            sel: 0,
+            hover: None,
+            hits: Vec::new(),
+            surf: Surface::new(hwnd),
+            thumbs: Thumbs::default(),
+            sizes: Vec::new(),
+            desktops: (1, 0),
+            t: Tween::new(0.0),
+            flying: false,
+            ways: Vec::new(),
+            before: HWND::default(),
+            monitors: Vec::new(),
+            drag_start: None,
+            dragging: None,
+            drag_pt: (0.0, 0.0),
+            drop_target: None,
+        }
     }
 }
 
@@ -74,6 +106,7 @@ pub fn open() {
     let items = super::switcher::order(tasks::list(), &mru);
     let fg = tasks::front();
     let desktops = crate::sys::desktops::read();
+    let monitors = gdi::monitors();
     with_app(|a| {
         let o = &mut a.overview;
         o.before = before;
@@ -97,6 +130,10 @@ pub fn open() {
         o.hover = None;
         o.open = true;
         o.desktops = desktops;
+        o.monitors = monitors;
+        o.drag_start = None;
+        o.dragging = None;
+        o.drop_target = None;
         o.flying = !anim::reduced() && (super::film::on() || !super::shots::active());
         o.t.set(if o.flying { 0.0 } else { 1.0 });
         // Across half the screen a spring would throw them past their cards.
@@ -118,6 +155,12 @@ pub fn close() {
 
 fn gone(o: &mut Overview) {
     (o.open, o.flying) = (false, false);
+    o.drag_start = None;
+    o.dragging = None;
+    o.drop_target = None;
+    unsafe {
+        let _ = ReleaseCapture();
+    }
     o.thumbs.clear();
     o.ways.clear();
     gdi::hide(o.hwnd);
@@ -194,8 +237,9 @@ fn change(a: &mut App, was: Option<Hit>, now: Option<Hit>) {
 
 /// Where the previews go on a screen of this size: under the desktops, above the line of help. Pure.
 fn room(sw: f32, sh: f32) -> R {
-    let top = super::topbar::height() + 18.0 + 36.0 + 16.0;
-    R::new(28.0, top, sw - 56.0, sh - top - 52.0)
+    let extra_mon = if gdi::monitors().len() > 1 { 40.0 } else { 0.0 };
+    let top = super::topbar::height() + 18.0 + 36.0 + extra_mon + 16.0;
+    R::new(28.0, top, sw - 56.0, (sh - top - 52.0).max(120.0))
 }
 
 /// The size of one preview's cell, its header included. A few windows do not fill the screen: it would look as if one of
@@ -242,6 +286,10 @@ fn paint(a: &mut App, part: Option<R>) -> bool {
     let items = o.items.clone();
     let sizes = o.sizes.clone();
     let (sel, hover, desktops) = (o.sel, o.hover, o.desktops);
+    let monitors = o.monitors.clone();
+    let dragging = o.dragging;
+    let drag_pt = o.drag_pt;
+    let drop_target = o.drop_target;
     let mut hits = Vec::new();
     let mut thumbs: Vec<(usize, R)> = Vec::new();
     let picture = |c: &mut draw::Canvas| {
@@ -257,11 +305,38 @@ fn paint(a: &mut App, part: Option<R>) -> bool {
             let r = R::new(all.x + 3.0 + i as f32 * dw, top, dw, all.h);
             let on = i == cur_d;
             let hov = hover == Some(Hit::Desktop(i));
-            if on || hov {
+            let drop_here = dragging.is_some() && drop_target == Some(Hit::Desktop(i)) && !on;
+            if drop_here {
+                c.rrect(r.x, r.y + 3.0, r.w, r.h - 6.0, round::CARD - 3.0, theme::accent().alpha(0.32));
+                c.rrect_line(r.x, r.y + 3.0, r.w, r.h - 6.0, round::CARD - 3.0, theme::accent(), 1.6);
+            } else if on || hov {
                 c.rrect(r.x, r.y + 3.0, r.w, r.h - 6.0, round::CARD - 3.0, if on { theme::fill_sel().alpha(1.4) } else { theme::fill() });
             }
-            c.text(&format!("Bureau {}", i + 1), r.x, r.y + 8.0, r.w, 20.0, &Text::new(13.0, if on { theme::text() } else { theme::muted() }).w(if on { 600 } else { 500 }).center());
+            let lbl = if drop_here { format!("→ Bureau {}", i + 1) } else { format!("Bureau {}", i + 1) };
+            c.text(&lbl, r.x, r.y + 8.0, r.w, 20.0, &Text::new(13.0, if drop_here { theme::accent() } else if on { theme::text() } else { theme::muted() }).w(if on || drop_here { 600 } else { 500 }).center());
             hits.push((r, Hit::Desktop(i)));
+        }
+        // Screens strip (shown when 2+ monitors are connected) for drag-to-monitor.
+        if monitors.len() > 1 {
+            let mtop = top + 44.0;
+            let mw = 132.0;
+            let mall = R::new((sw - monitors.len() as f32 * mw) / 2.0 - 3.0, mtop, monitors.len() as f32 * mw + 6.0, 30.0);
+            c.rrect(mall.x, mall.y, mall.w, mall.h, round::CARD, theme::solid());
+            let dragged_mon = dragging.and_then(|di| items.get(di)).map(|t| gdi::monitor_of(t.hwnd));
+            for (mi, mr) in monitors.iter().enumerate() {
+                let r = R::new(mall.x + 3.0 + mi as f32 * mw, mtop, mw, mall.h);
+                let is_src = dragged_mon.is_some_and(|dm| super::taskbar::same(&dm, mr));
+                let drop_here = dragging.is_some() && drop_target == Some(Hit::Monitor(mi));
+                if drop_here {
+                    c.rrect(r.x, r.y + 3.0, r.w, r.h - 6.0, round::CARD - 3.0, theme::accent().alpha(0.32));
+                    c.rrect_line(r.x, r.y + 3.0, r.w, r.h - 6.0, round::CARD - 3.0, theme::accent(), 1.6);
+                } else if is_src {
+                    c.rrect(r.x, r.y + 3.0, r.w, r.h - 6.0, round::CARD - 3.0, theme::fill_sel());
+                }
+                let lbl = if drop_here { format!("→ Écran {}", mi + 1) } else { format!("Écran {}", mi + 1) };
+                c.text(&lbl, r.x, r.y + 6.0, r.w, 18.0, &Text::new(12.0, if drop_here { theme::accent() } else if is_src { theme::text() } else { theme::muted() }).w(if drop_here || is_src { 600 } else { 500 }).center());
+                hits.push((r, Hit::Monitor(mi)));
+            }
         }
         if items.is_empty() {
             c.text("Aucune fenêtre ouverte", 0.0, sh / 2.0 - 12.0, sw, 24.0, &Text::new(16.0, ON_DARK).center());
@@ -321,7 +396,35 @@ fn paint(a: &mut App, part: Option<R>) -> bool {
             }
             hits.push((card, Hit::Card(i)));
         }
-        c.text("Cliquez une fenêtre pour basculer   ·   Échap pour fermer", 0.0, sh - 34.0, sw, 20.0, &Text::new(12.0, ON_DARK).center());
+        // Floating drag chip under pointer while dragging a window card.
+        if let Some(di) = dragging {
+            if let Some(t) = items.get(di) {
+                let exe = t.exe.as_deref().map(util::file_name).unwrap_or("");
+                let name = if t.title.is_empty() { exe } else { t.title.as_str() };
+                let badge = match drop_target {
+                    Some(Hit::Desktop(d)) if d != desktops.1 => format!(" → Bureau {}", d + 1),
+                    Some(Hit::Monitor(m)) => format!(" → Écran {}", m + 1),
+                    _ => String::new(),
+                };
+                let pill_text = format!("{name}{badge}");
+                let pw = (draw::measure(&pill_text, &Text::new(12.5, theme::text()).w(600)) + 44.0).clamp(140.0, 320.0);
+                let g = R::new((drag_pt.0 - pw / 2.0).clamp(8.0, sw - pw - 8.0), (drag_pt.1 - 18.0).clamp(8.0, sh - 44.0), pw, 36.0);
+                c.rrect(g.x, g.y, g.w, g.h, round::CARD, theme::solid_sel().alpha(0.95));
+                c.rrect_line(g.x, g.y, g.w, g.h, round::CARD, theme::accent(), 1.5);
+                let ir = R::new(g.x + 10.0, g.y + 9.0, 18.0, 18.0);
+                match pics.get(&(t.hwnd.0 as isize)).cloned().flatten() {
+                    Some(p) => c.picture(&p, ir.x, ir.y, ir.w, 1.0),
+                    None => c.letter_tile(&t.title, ir, 5.0),
+                }
+                c.text(&pill_text, ir.right() + 8.0, g.y + 8.0, g.w - 40.0, 20.0, &Text::new(12.5, theme::text()).w(600));
+            }
+        }
+        let hint = if monitors.len() > 1 {
+            "Cliquez pour basculer   ·   Glissez vers un bureau ou un écran   ·   Échap pour fermer"
+        } else {
+            "Cliquez pour basculer   ·   Glissez vers un bureau   ·   Échap pour fermer"
+        };
+        c.text(hint, 0.0, sh - 34.0, sw, 20.0, &Text::new(12.0, ON_DARK).center());
     };
     if let Some(p) = part {
         if !o.surf.patch(p, picture) {
@@ -372,6 +475,34 @@ fn pick(i: usize) {
     leave(with_app(|a| a.overview.items.get(i).map(|t| t.hwnd)).flatten());
 }
 
+/// Moves `target` onto monitor rectangle `mon`, preserving its maximized state and clamping size to fit.
+fn move_window_to_monitor(target: HWND, mon: RECT) {
+    let was_max = unsafe { IsZoomed(target).as_bool() };
+    if was_max {
+        unsafe {
+            let _ = ShowWindow(target, SW_RESTORE);
+        }
+    }
+    let mut rc = RECT::default();
+    unsafe {
+        let _ = GetWindowRect(target, &mut rc);
+    }
+    let mw = (mon.right - mon.left).max(1);
+    let mh = (mon.bottom - mon.top).max(1);
+    let w = (rc.right - rc.left).clamp(160, mw);
+    let h = (rc.bottom - rc.top).clamp(120, mh);
+    let x = mon.left + (mw - w) / 2;
+    let y = mon.top + (mh - h) / 2;
+    unsafe {
+        let _ = SetWindowPos(target, None, x, y, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+    if was_max {
+        unsafe {
+            let _ = ShowWindow(target, SW_MAXIMIZE);
+        }
+    }
+}
+
 fn close_window(i: usize) {
     let Some((target, hwnd)) = with_app(|a| a.overview.items.get(i).map(|t| (t.hwnd, a.overview.hwnd))).flatten() else { return };
     tasks::close(target);
@@ -406,7 +537,7 @@ fn move_sel(vk: usize) {
 
 unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
     // On its way out it takes nothing any more.
-    if matches!(msg, WM_KEYDOWN | WM_MOUSEMOVE | WM_LBUTTONUP | WM_MBUTTONUP | WM_MOUSEACTIVATE) && !with_app(|a| a.overview.open).unwrap_or(true) {
+    if matches!(msg, WM_KEYDOWN | WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MBUTTONUP | WM_MOUSEACTIVATE) && !with_app(|a| a.overview.open).unwrap_or(true) {
         return LRESULT(if msg == WM_MOUSEACTIVATE { MA_NOACTIVATE as isize } else { 0 });
     }
     match msg {
@@ -437,19 +568,116 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             }
             LRESULT(0)
         }
+        WM_LBUTTONDOWN => {
+            let (x, y) = util::lparam_point(lparam);
+            if let Some(Hit::Card(i)) = hit_at(x, y) {
+                with_app(|a| {
+                    a.overview.drag_start = Some((i, x, y));
+                    a.overview.dragging = None;
+                    a.overview.drop_target = None;
+                    a.overview.sel = i;
+                });
+                unsafe {
+                    SetCapture(hwnd);
+                }
+            }
+            LRESULT(0)
+        }
+        WM_CAPTURECHANGED => {
+            let had_drag = with_app(|a| {
+                let was = a.overview.dragging.is_some();
+                a.overview.drag_start = None;
+                a.overview.dragging = None;
+                a.overview.drop_target = None;
+                was
+            })
+            .unwrap_or(false);
+            if had_drag {
+                gdi::invalidate(hwnd);
+            }
+            LRESULT(0)
+        }
         WM_MOUSEMOVE => {
             let (x, y) = util::lparam_point(lparam);
             let h = hit_at(x, y);
+            let mut redraw_full = false;
             with_app(|a| {
+                if let Some((di, sx, sy)) = a.overview.drag_start {
+                    if a.overview.dragging.is_none() && ((x - sx).abs() > 8 || (y - sy).abs() > 8) {
+                        a.overview.dragging = Some(di);
+                    }
+                    if a.overview.dragging.is_some() {
+                        let pt = a.overview.surf.dip(x, y);
+                        a.overview.drag_pt = pt;
+                        a.overview.drop_target = a.overview.hits.iter().find(|(r, ht)| matches!(ht, Hit::Desktop(_) | Hit::Monitor(_)) && r.contains(pt.0, pt.1)).map(|(_, ht)| *ht);
+                        redraw_full = true;
+                        return;
+                    }
+                }
                 let was = std::mem::replace(&mut a.overview.hover, h);
                 if was != h {
                     change(a, was, h);
                 }
             });
+            if redraw_full {
+                gdi::invalidate(hwnd);
+            }
             LRESULT(0)
         }
         WM_LBUTTONUP | WM_MBUTTONUP => {
             let (x, y) = util::lparam_point(lparam);
+            if msg == WM_LBUTTONUP {
+                unsafe {
+                    let _ = ReleaseCapture();
+                }
+                let dragged = with_app(|a| {
+                    a.overview.drag_start = None;
+                    let d = a.overview.dragging.take();
+                    let t = a.overview.drop_target.take();
+                    (d, t)
+                });
+                if let Some((Some(di), target)) = dragged {
+                    match target {
+                        Some(Hit::Desktop(to)) => {
+                            let info = with_app(|a| {
+                                let cur = a.overview.desktops.1;
+                                let win = a.overview.items.get(di).map(|t| t.hwnd)?;
+                                Some((win, cur))
+                            })
+                            .flatten();
+                            if let Some((win, cur)) = info {
+                                if to != cur {
+                                    close();
+                                    super::spawn("hull-carry-desktop", move || {
+                                        if let Err(e) = crate::sys::desktops::carry(win, to) {
+                                            super::ui_call(move || super::island::hint(icon::WARN, e));
+                                        }
+                                    });
+                                } else {
+                                    gdi::invalidate(hwnd);
+                                }
+                            }
+                        }
+                        Some(Hit::Monitor(mi)) => {
+                            let info = with_app(|a| {
+                                let win = a.overview.items.get(di).map(|t| t.hwnd)?;
+                                let mr = *a.overview.monitors.get(mi)?;
+                                Some((win, mr))
+                            })
+                            .flatten();
+                            if let Some((win, mr)) = info {
+                                move_window_to_monitor(win, mr);
+                                super::island::hint(icon::DESKTOP, format!("Fenêtre déplacée sur l'écran {}", mi + 1));
+                                unsafe {
+                                    let _ = SetTimer(Some(hwnd), TIMER_REFRESH, 120, None);
+                                }
+                            }
+                        }
+                        _ => gdi::invalidate(hwnd),
+                    }
+                    return LRESULT(0);
+                }
+            }
             match (hit_at(x, y), msg == WM_MBUTTONUP) {
                 (Some(Hit::Close(i)), _) | (Some(Hit::Card(i)), true) => close_window(i),
                 (Some(Hit::Card(i)), false) => pick(i),

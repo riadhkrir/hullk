@@ -42,6 +42,55 @@ const TIMER_GONE: usize = 2;
 /// Pictures are read this big, in pixels: sharp at twice the size.
 const PICTURE: u32 = 128;
 
+thread_local! {
+    static SHELF_IMG: RefCell<Option<(String, Arc<Image>)>> = const { RefCell::new(None) };
+}
+
+/// Loads the user's custom shelf icon asynchronously when `dock_shelf_style == "image"`.
+pub fn load_image(c: &Config) {
+    let path = c.dock_shelf_image.clone();
+    let have = SHELF_IMG.with(|x| x.borrow().as_ref().map(|(p, _)| p.clone()));
+    if c.dock_shelf_style != "image" || path.is_empty() || have.as_deref() == Some(path.as_str()) {
+        return;
+    }
+    super::spawn("hull-shelf-image", move || {
+        let img = image::from_file(&path, 128);
+        super::ui_call(move || {
+            SHELF_IMG.with(|x| *x.borrow_mut() = img.map(|i| (path, i)));
+            super::redraw_all();
+        });
+    });
+}
+
+fn draw_empty_glyph(c: &mut Canvas, b: R, size: f32, offered: bool, hover: bool) {
+    let cfg = config::get();
+    let col = if offered { theme::accent() } else { theme::text_2() };
+    match cfg.dock_shelf_style.as_str() {
+        "transparent" => {
+            if offered || hover {
+                c.icon(icon::SHELF, b.cx(), b.cy(), size, col.alpha(if offered { 1.0 } else { 0.45 }), 1.7);
+            }
+        }
+        "dot" => {
+            let r = if offered { 3.5 } else if hover { 2.8 } else { 2.2 };
+            c.circle(b.cx(), b.cy(), r, if offered { theme::accent() } else if hover { theme::text_2() } else { theme::muted().alpha(0.55) });
+        }
+        "folder" => c.icon(icon::FOLDER, b.cx(), b.cy(), size, col, 1.7),
+        "plus" => c.icon(icon::PLUS, b.cx(), b.cy(), size * 0.9, col, 1.8),
+        "image" => {
+            let img = SHELF_IMG.with(|x| x.borrow().as_ref().filter(|(p, _)| *p == cfg.dock_shelf_image).map(|(_, i)| i.clone()));
+            if let Some(img) = img {
+                let s = (b.w.min(b.h) * 0.72).round();
+                let ir = R::new(b.cx() - s / 2.0, b.cy() - s / 2.0, s, s);
+                c.image(&img, ir, if img.shaped() { 0.0 } else { 4.0 }, if offered || hover { 1.0 } else { 0.92 });
+            } else {
+                c.icon(icon::SHELF, b.cx(), b.cy(), size, col, 1.7);
+            }
+        }
+        _ => c.icon(icon::SHELF, b.cx(), b.cy(), size, col, 1.7),
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Hit {
     Item(u64),
@@ -355,7 +404,7 @@ pub fn draw_item(c: &mut Canvas, slot: R, t: &Tile, round_: f32, hover: bool) {
     }
     let side = slot.w.min(slot.h);
     if t.count == 0 {
-        return c.icon(icon::SHELF, slot.cx(), slot.cy(), 16.0, if t.offered { theme::accent() } else { theme::text_2() }, 1.7);
+        return draw_empty_glyph(c, slot, 16.0, t.offered, hover);
     }
     let s = (side * 0.62).round();
     let b = R::new(slot.cx() - s / 2.0, slot.cy() - s / 2.0, s, s);
@@ -404,7 +453,7 @@ pub fn draw_tile(c: &mut Canvas, p: R, r: R, t: &Tile, hover: bool, pressed: boo
             c.rrect(r.x, r.y, r.w, r.h, draw::dock_round(r.w), if t.open { theme::fill_sel() } else { theme::fill_hover() });
         }
         if t.count == 0 {
-            c.icon(icon::SHELF, r.cx(), r.cy(), r.w * 0.5, if t.offered { theme::accent() } else { theme::text_2() }, 1.7);
+            draw_empty_glyph(c, r, r.w * 0.5, t.offered, hover);
             return;
         }
         let s = (r.w * 0.64).round();

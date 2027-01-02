@@ -86,6 +86,10 @@ pub struct Config {
     pub dock_shelf: String,
     /// What was dragged out of the shelf stays on it too.
     pub dock_shelf_keep: bool,
+    /// Icon style for the shelf when empty: "tray", "dot", "folder", "plus", "transparent", "image".
+    pub dock_shelf_style: String,
+    /// Custom image path when `dock_shelf_style == "image"`.
+    pub dock_shelf_image: String,
     /// A top bar on every screen.
     pub bar_all_monitors: bool,
     /// How long the dock stays after the pointer leaves it, in ms.
@@ -127,6 +131,8 @@ pub struct Config {
     pub bar_instant: bool,
     /// Shown always, the top bar takes its strip of the screen; false: it floats over windows.
     pub bar_reserve: bool,
+    /// Keeps desktop icons below the top bar even when smart dodge (`bar_dodge`) is enabled.
+    pub bar_desktop_space: bool,
     /// What the bar looks like (see `BarForm`): "islands", "floating", "hanging", "bar" or "clear".
     pub bar_style: String,
     /// "small", "medium" or "large": the bar and everything on it.
@@ -207,6 +213,11 @@ pub struct Config {
     pub takeover: bool,
     /// With take-over on, each part Hull replaces (off: Windows keeps that part).
     pub take_alt_tab: bool,
+    pub take_overview: bool,
+    pub take_launcher: bool,
+    pub take_control: bool,
+    pub take_notif_panel: bool,
+    pub take_power_menu: bool,
     pub take_win_keys: bool,
     pub take_banners: bool,
     pub take_osd: bool,
@@ -289,8 +300,15 @@ pub const GESTURES: [(&str, &str); 15] = [
     ("volume-down", "Baisser le volume"),
 ];
 
+/// Whether `s` is a built-in gesture id or a custom keyboard shortcut (`"keys:Ctrl+Shift+T"`). Pure.
+pub fn valid_gesture(s: &str) -> bool {
+    GESTURES.iter().any(|g| g.0 == s)
+        || s.strip_prefix("keys:").is_some_and(|k| crate::ui::commands::parse_chord(k).is_some())
+}
+
 /// Everything the top bar and the dock can show. The last ones are the control centre's controls, dragged out of it.
-pub const BAR_ITEMS: [(&str, &str); 39] = [
+pub const BAR_ITEMS: [(&str, &str); 40] = [
+    ("logo", "Logo barre"),
     ("desktops", "Bureaux"),
     ("app", "Appli active"),
     ("island", "Îlot (activité en cours)"),
@@ -595,6 +613,8 @@ impl Default for Config {
             dock_hide_minimized: false,
             dock_shelf: "auto".into(),
             dock_shelf_keep: false,
+            dock_shelf_style: "tray".into(),
+            dock_shelf_image: String::new(),
             bar_all_monitors: false,
             dock_hide_delay: 500,
             dock_push: 120,
@@ -621,6 +641,7 @@ impl Default for Config {
             bar_corners: None,
             bar_instant: false,
             bar_reserve: true,
+            bar_desktop_space: true,
             bar_style: "islands".into(),
             bar_size: "medium".into(),
             left: list(&["desktops", "app"]),
@@ -661,6 +682,11 @@ impl Default for Config {
             settings_size: (880, 700),
             takeover: true,
             take_alt_tab: true,
+            take_overview: true,
+            take_launcher: true,
+            take_control: true,
+            take_notif_panel: true,
+            take_power_menu: true,
             take_win_keys: true,
             take_banners: true,
             take_osd: true,
@@ -718,6 +744,8 @@ pub fn reset_page(c: &mut Config, page: &str) -> bool {
             c.dock_hide_minimized = d.dock_hide_minimized;
             c.dock_shelf = d.dock_shelf;
             c.dock_shelf_keep = d.dock_shelf_keep;
+            c.dock_shelf_style = d.dock_shelf_style;
+            c.dock_shelf_image = d.dock_shelf_image;
             c.dock_attention = d.dock_attention;
             c.dock_style = d.dock_style;
             c.dock_align = d.dock_align;
@@ -736,6 +764,7 @@ pub fn reset_page(c: &mut Config, page: &str) -> bool {
             c.bar_corners = d.bar_corners;
             c.bar_instant = d.bar_instant;
             c.bar_reserve = d.bar_reserve;
+            c.bar_desktop_space = d.bar_desktop_space;
             c.bar_style = d.bar_style;
             c.bar_size = d.bar_size;
             c.show_app_name = d.show_app_name;
@@ -787,6 +816,11 @@ pub fn reset_page(c: &mut Config, page: &str) -> bool {
         "system" | "general" => {
             c.takeover = d.takeover;
             c.take_alt_tab = d.take_alt_tab;
+            c.take_overview = d.take_overview;
+            c.take_launcher = d.take_launcher;
+            c.take_control = d.take_control;
+            c.take_notif_panel = d.take_notif_panel;
+            c.take_power_menu = d.take_power_menu;
             c.take_win_keys = d.take_win_keys;
             c.take_banners = d.take_banners;
             c.take_osd = d.take_osd;
@@ -988,7 +1022,7 @@ impl Config {
         o += &format!("all_monitors = {}   # a dock on every screen\n", b(self.dock_all_monitors));
         o += &format!("windows = {}   # with a dock on every screen: all, here (only that screen's windows)\n", q(&self.dock_windows));
         o += &format!("hide_minimized = {}   # true: minimized windows are not on the dock\n", b(self.dock_hide_minimized));
-        o += &format!("shelf = {}   # where dragged files wait: auto (there when needed), always, off\nshelf_keep = {}   # true: what is dragged out of it stays on it too\n", q(&self.dock_shelf), b(self.dock_shelf_keep));
+        o += &format!("shelf = {}   # where dragged files wait: auto (there when needed), always, off\nshelf_keep = {}   # true: what is dragged out of it stays on it too\nshelf_style = {}   # tray, dot, folder, plus, transparent, image\nshelf_image = {}\n", q(&self.dock_shelf), b(self.dock_shelf_keep), q(&self.dock_shelf_style), q(&self.dock_shelf_image));
         o += &format!("attention = {}   # a window that wants you lights its tile up\n", b(self.dock_attention));
         o += &format!("size = {}   # small, medium, large\nstart_button = {}   # windows, search, hull, image, none\nstart_image = {}\nstart_action = {}   # \"\" = recherche, \"cmd:<id>\", ou chemin d'appli/URI\n", q(&self.dock_size), q(&self.start_button), q(&self.start_image), q(&self.start_action));
         o += &format!("pinned = {}   # programs' paths, or Store apps' IDs\n", l(&self.dock_pinned));
@@ -1000,7 +1034,7 @@ impl Config {
         o += "\n[topbar]\n";
         o += &format!("auto_hide = {}\ndodge_windows = {}   # true: masque la barre si une fenêtre est agrandie ou la touche\nhide_delay = {}\npush_pressure = {}   # pression souris au bord pour réafficher (0 = immédiat)\ninstant = {}   # true: sans animation ni délai\n", b(self.bar_auto_hide), b(self.bar_dodge), self.bar_hide_delay, self.bar_push, b(self.bar_instant));
         o += &format!("bg = {}   # \"\" = couleur globale\nfg = {}\naccent = {}\nglass = {}   # \"\" = global, ou 0..100\ncorners = {}   # \"\" = global, sharp, soft, round\n", opt_hex(self.bar_bg), opt_hex(self.bar_fg), opt_hex(self.bar_accent), opt_u32(self.bar_glass), opt_str(&self.bar_corners));
-        o += &format!("reserve = {}   # true: windows stop below the bar; false: it floats over them\n", b(self.bar_reserve));
+        o += &format!("reserve = {}   # true: windows stop below the bar; false: it floats over them\ndesktop_space = {}   # true: garde les icônes du bureau sous la barre supérieure\n", b(self.bar_reserve), b(self.bar_desktop_space));
         o += &format!("style = {}   # islands (each part floats), floating (one bar, clear of the edge), hanging (parts from the edge), bar (edge to edge), clear (no background)\nsize = {}   # small, medium, large\n", q(&self.bar_style), q(&self.bar_size));
         o += &format!("all_monitors = {}   # a top bar on every screen\nedge = {}   # top, bottom, left, right\n", b(self.bar_all_monitors), q(self.bar_edge.name()));
         o += &format!("# Items: {}\n", BAR_ITEMS.iter().map(|b| item_name(b.0)).collect::<Vec<_>>().join(", "));
@@ -1039,7 +1073,7 @@ impl Config {
         o += "\n# Hull replaces Windows' taskbar, tray, Start, Alt+Tab, Win keys, notifications and pop-ups.\n";
         o += &format!("[takeover]\nenabled = {}\n", b(self.takeover));
         o += "# Each part, with take-over on (Hull restarts to apply):\n";
-        o += &format!("alt_tab = {}\nwin_keys = {}\nbanners = {}\nosd = {}\n", b(self.take_alt_tab), b(self.take_win_keys), b(self.take_banners), b(self.take_osd));
+        o += &format!("alt_tab = {}\noverview = {}\nlauncher = {}\ncontrol = {}\nnotif_panel = {}\npower_menu = {}\nwin_keys = {}\nbanners = {}\nosd = {}\n", b(self.take_alt_tab), b(self.take_overview), b(self.take_launcher), b(self.take_control), b(self.take_notif_panel), b(self.take_power_menu), b(self.take_win_keys), b(self.take_banners), b(self.take_osd));
         o
     }
 
@@ -1190,11 +1224,14 @@ impl Config {
                 ("dock", "hide_minimized") => c.dock_hide_minimized = flag(),
                 ("dock", "shelf") if ["auto", "always", "off"].contains(&s.as_str()) => c.dock_shelf = s,
                 ("dock", "shelf_keep") => c.dock_shelf_keep = flag(),
+                ("dock", "shelf_style") if ["tray", "dot", "folder", "plus", "transparent", "image"].contains(&s.as_str()) => c.dock_shelf_style = s,
+                ("dock", "shelf_image") => c.dock_shelf_image = s,
                 ("topbar", "all_monitors") => c.bar_all_monitors = flag(),
                 ("dock", "magnify") => c.dock_magnify = v.parse::<u32>().unwrap_or(0).min(100),
                 ("popups", "osd") if s == "top" || s == "bottom" => c.osd_pos = s,
                 ("popups", "notifications") if ["top", "top-right", "bottom-right"].contains(&s.as_str()) => c.note_pos = s,
                 ("topbar", "reserve") => c.bar_reserve = flag(),
+                ("topbar", "desktop_space") => c.bar_desktop_space = flag(),
                 ("topbar", "style") if BAR_FORMS.iter().any(|f| f.0 == s) => c.bar_style = s,
                 ("topbar", "size") if ["small", "medium", "large"].contains(&s.as_str()) => c.bar_size = s,
                 ("dock", "hide_delay") => c.dock_hide_delay = ms(500),
@@ -1230,6 +1267,11 @@ impl Config {
                 ("topbar", "tray_hide") => c.tray_hide = arr().into_iter().map(|x| x.to_lowercase()).collect(),
                 ("takeover", "enabled") => c.takeover = flag(),
                 ("takeover", "alt_tab") => c.take_alt_tab = flag(),
+                ("takeover", "overview") => c.take_overview = flag(),
+                ("takeover", "launcher") => c.take_launcher = flag(),
+                ("takeover", "control") => c.take_control = flag(),
+                ("takeover", "notif_panel") => c.take_notif_panel = flag(),
+                ("takeover", "power_menu") => c.take_power_menu = flag(),
                 ("takeover", "win_keys") => c.take_win_keys = flag(),
                 ("takeover", "banners") => c.take_banners = flag(),
                 ("takeover", "osd") => c.take_osd = flag(),
@@ -1264,9 +1306,9 @@ impl Config {
                         c.controls = Config::default().controls;
                     }
                 }
-                ("trackpad", "three_finger_click") if GESTURES.iter().any(|g| g.0 == s) => c.three_click = s,
-                ("trackpad", "four_finger_click") if GESTURES.iter().any(|g| g.0 == s) => c.four_click = s,
-                ("trackpad", k) if GESTURES.iter().any(|g| g.0 == s) => {
+                ("trackpad", "three_finger_click") if valid_gesture(&s) => c.three_click = s,
+                ("trackpad", "four_finger_click") if valid_gesture(&s) => c.four_click = s,
+                ("trackpad", k) if valid_gesture(&s) => {
                     if let Some(i) = SWIPES.iter().position(|w| w.toml == k) {
                         c.swipes[i] = s;
                     }
@@ -1599,6 +1641,15 @@ mod tests {
         c.bar_accent = Some(0xff79c6);
         c.bar_glass = Some(0);
         c.bar_corners = Some("sharp".into());
+        c.dock_shelf_style = "transparent".into();
+        c.dock_shelf_image = r"C:\x\shelf.png".into();
+        c.bar_desktop_space = false;
+        c.take_overview = false;
+        c.take_launcher = false;
+        c.take_control = false;
+        c.take_notif_panel = false;
+        c.take_power_menu = false;
+        c.three_click = "keys:Ctrl+Shift+T".into();
         assert_eq!(Config::parse(&c.to_toml()), c);
     }
 

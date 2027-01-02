@@ -50,6 +50,7 @@ impl Reveal {
 
     /// Where the window of a bar goes whose strip is `rest`: there, or past its edge while it is slid away (`far`: how many
     /// pixels take it off the screen).
+    #[cfg(test)]
     pub fn spot(&self, rest: RECT, edge: Edge, far: i32) -> (i32, i32) {
         super::topbar::slid(rest, edge, if self.away(1).is_some() { far } else { 0 })
     }
@@ -295,7 +296,7 @@ fn place_edges() {
 /// How often the pointer is looked at while a hidden bar is out, in ms: every frame for one that goes at once.
 fn pace() -> u32 {
     let c = super::config::get();
-    if ((c.dock_auto_hide || c.dock_dodge) && c.dock_instant) || (c.bar_auto_hide && c.bar_instant) { 15 } else { 40 }
+    if ((c.dock_auto_hide || c.dock_dodge) && c.dock_instant) || ((c.bar_auto_hide || c.bar_dodge) && c.bar_instant) { 15 } else { 40 }
 }
 
 /// Looks in a row that find the pointer where it was before it is looked at less often, and how often then (ms).
@@ -385,28 +386,34 @@ fn same_rect(a: &RECT, b: &RECT) -> bool {
     a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom
 }
 
-/// Whether any visible, non-minimized window on `scr` is maximized or overlaps the strip along `edge`.
-fn bar_blocked(a: &App, scr: &RECT, edge: Edge, hwnd: HWND, thick_dip: i32) -> bool {
-    let t = gdi::px(hwnd, thick_dip);
-    let strip = crate::sys::appbar::strip(*scr, edge, t);
-    a.taskbar.tasks.iter().any(|task| {
+/// Snapshot of visible, non-minimized task windows: `(monitor, maximized, bounds)`.
+/// Built once per `poll()` tick when smart dodge is active to avoid redundant DWM queries per monitor.
+fn window_snapshot(a: &App) -> Vec<(RECT, bool, RECT)> {
+    let mut out = Vec::with_capacity(a.taskbar.tasks.len());
+    for task in &a.taskbar.tasks {
         let h = task.hwnd;
         if task.minimized || !unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() } {
-            return false;
+            continue;
         }
-        if !same_rect(&gdi::monitor_of(h), scr) {
-            return false;
-        }
+        let mon = gdi::monitor_of(h);
         if unsafe { IsZoomed(h).as_bool() } {
-            return true;
+            out.push((mon, true, RECT::default()));
+            continue;
         }
         let mut rc = RECT::default();
         let ok = unsafe { DwmGetWindowAttribute(h, DWMWA_EXTENDED_FRAME_BOUNDS, &mut rc as *mut _ as *mut _, std::mem::size_of::<RECT>() as u32) }.is_ok();
-        if !ok && unsafe { GetWindowRect(h, &mut rc) }.is_err() {
-            return false;
+        if ok || unsafe { GetWindowRect(h, &mut rc) }.is_ok() {
+            out.push((mon, false, rc));
         }
-        rects_touch(&rc, &strip)
-    })
+    }
+    out
+}
+
+/// Whether any window in `snap` on `scr` is maximized or overlaps the strip along `edge`.
+fn bar_blocked_in(snap: &[(RECT, bool, RECT)], scr: &RECT, edge: Edge, hwnd: HWND, thick_dip: i32) -> bool {
+    let t = gdi::px(hwnd, thick_dip);
+    let strip = crate::sys::appbar::strip(*scr, edge, t);
+    snap.iter().any(|(mon, zoomed, rc)| same_rect(mon, scr) && (*zoomed || rects_touch(rc, &strip)))
 }
 
 /// Whether `pt` is at an edge of `s` (within `d` pixels of it). Pure.
@@ -440,6 +447,9 @@ pub fn poll() {
         // The bar an open panel belongs to stays as long as the panel.
         let panel = a.quick.pres.open || a.notif.pres.open || a.calendar.open || a.topbar.flyout_open() || a.menu.open || a.power.open || a.shelf.open || a.downloads.open;
         let host = super::screens::host().filter(|_| panel);
+        let dodging_dock = a.dock_reveal.enabled && cfg.dock_dodge && !cfg.dock_auto_hide;
+        let bar_dodge_on = cfg.bar_dodge && !cfg.bar_auto_hide;
+        let snap = if dodging_dock || bar_dodge_on { window_snapshot(a) } else { Vec::new() };
         let mut held = false;
         if a.dock_reveal.enabled {
             let dh = a.taskbar.views.iter().find(|v| same_rect(&v.monitor, &ds)).map_or(a.taskbar.hwnd, |v| v.hwnd);
@@ -453,8 +463,7 @@ pub fn poll() {
             let pushed = cfg.dock_push == 0 || DOCK_PUSH.with(|m| m.borrow().get(&dk).is_some_and(|s| s.2));
             let over = (on_edge && (shown || pushed)) || (shown && at_edge(&ds, cfg.dock_edge, &pt, t));
             let keep = a.launcher.open || a.peek.showing() || host == Some(Host::Dock) || (shown && menu);
-            let dodging = cfg.dock_dodge && !cfg.dock_auto_hide;
-            let clear = dodging && !bar_blocked(a, &ds, cfg.dock_edge, dh, dock_thick_dip);
+            let clear = dodging_dock && !bar_blocked_in(&snap, &ds, cfg.dock_edge, dh, dock_thick_dip);
             held |= dragging || (!dock_empty && (keep || clear));
             let show = dragging || (!dock_empty && (over || keep || clear));
             if a.dock_reveal.want(show, cfg.dock_hide_delay, cfg.dock_instant) {
@@ -463,7 +472,6 @@ pub fn poll() {
                 }
             }
         }
-        let bar_dodge_on = cfg.bar_dodge && !cfg.bar_auto_hide;
         let bar_enabled = cfg.bar_auto_hide || cfg.bar_dodge || bar_empty;
         if bar_enabled {
             let nviews = a.topbar.views.len();
@@ -480,7 +488,7 @@ pub fn poll() {
                 let pushed = cfg.bar_push == 0 || BAR_PUSH.with(|m| m.borrow().get(&bk).is_some_and(|s| s.2));
                 let over = (on_edge && (shown || pushed)) || (shown && at_edge(&bmon, cfg.bar_edge, &pt, t));
                 let keep = (host == Some(Host::Bar) && same_rect(&bmon, &here)) || (shown && menu);
-                let clear = bar_dodge_on && !bar_blocked(a, &bmon, cfg.bar_edge, bhwnd, bar_thick_dip);
+                let clear = bar_dodge_on && !bar_blocked_in(&snap, &bmon, cfg.bar_edge, bhwnd, bar_thick_dip);
                 held |= dragging || (!bar_empty && (keep || clear));
                 let show = dragging || (!bar_empty && (over || keep || clear));
                 let changed = if vi == 0 {

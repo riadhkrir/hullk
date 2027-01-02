@@ -782,7 +782,12 @@ impl Page<'_> {
                 let ctl = Ctl::Pick(key);
                 c.card(r, round::ROW, self.hot(ctl), 0.0);
                 let id = model::pick_value(cfg, key);
-                c.text(GESTURES.iter().find(|g| g.0 == id).map(|g| g.1).unwrap_or("Rien"), r.x + 14.0, r.y, r.w - 40.0, r.h, &chip_text());
+                let label = if self.s.recording_gesture == Some(key) {
+                    "Appuyez…".to_string()
+                } else {
+                    model::gesture_label(id)
+                };
+                c.text(&label, r.x + 14.0, r.y, r.w - 40.0, r.h, &chip_text());
                 self.chevron(c, r, false);
                 self.add(r, ctl);
             }
