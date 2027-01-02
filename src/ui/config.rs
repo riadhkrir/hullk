@@ -980,7 +980,7 @@ impl Config {
         let opt_u32 = |v: Option<u32>| v.map(|n| n.to_string()).unwrap_or_else(|| q(""));
         let opt_str = |s: &Option<String>| q(s.as_deref().unwrap_or(""));
         o += &format!("auto_hide = {}\ndodge_windows = {}   # true: masque le dock si une fenêtre est agrandie ou le touche\nhide_delay = {}   # ms avant de masquer le dock\npush_pressure = {}   # pression souris au bord pour réafficher (0 = immédiat)\nextras = {}   # Corbeille + Téléchargements ancrés à droite du dock\nextras_style = {}   # native (icônes Windows), minimal\ninstant = {}   # true: sans animation ni délai\n", b(self.dock_auto_hide), b(self.dock_dodge), self.dock_hide_delay, self.dock_push, b(self.dock_extras), q(&self.dock_extras_style), b(self.dock_instant));
-        o += &format!("bg = {}   # "" = couleur globale\nfg = {}\naccent = {}\nglass = {}   # "" = global, ou 0..100\ncorners = {}   # "" = global, sharp, soft, round\n", opt_hex(self.dock_bg), opt_hex(self.dock_fg), opt_hex(self.dock_accent), opt_u32(self.dock_glass), opt_str(&self.dock_corners));
+        o += &format!("bg = {}   # \"\" = couleur globale\nfg = {}\naccent = {}\nglass = {}   # \"\" = global, ou 0..100\ncorners = {}   # \"\" = global, sharp, soft, round\n", opt_hex(self.dock_bg), opt_hex(self.dock_fg), opt_hex(self.dock_accent), opt_u32(self.dock_glass), opt_str(&self.dock_corners));
         o += &format!("reserve = {}   # true: windows stop above the dock; false: it floats over them\n", b(self.dock_reserve));
         o += &format!("previews = {}   # a window's live picture above its tile, on hover\n", b(self.dock_previews));
         o += &format!("preview_minimized = {}   # true: minimized windows show their last picture too, here and in Alt+Tab\n", b(self.dock_preview_minimized));
@@ -990,7 +990,7 @@ impl Config {
         o += &format!("hide_minimized = {}   # true: minimized windows are not on the dock\n", b(self.dock_hide_minimized));
         o += &format!("shelf = {}   # where dragged files wait: auto (there when needed), always, off\nshelf_keep = {}   # true: what is dragged out of it stays on it too\n", q(&self.dock_shelf), b(self.dock_shelf_keep));
         o += &format!("attention = {}   # a window that wants you lights its tile up\n", b(self.dock_attention));
-        o += &format!("size = {}   # small, medium, large\nstart_button = {}   # windows, search, hull, image, none\nstart_image = {}\nstart_action = {}   # "" = recherche, "cmd:<id>", ou chemin d'appli/URI\n", q(&self.dock_size), q(&self.start_button), q(&self.start_image), q(&self.start_action));
+        o += &format!("size = {}   # small, medium, large\nstart_button = {}   # windows, search, hull, image, none\nstart_image = {}\nstart_action = {}   # \"\" = recherche, \"cmd:<id>\", ou chemin d'appli/URI\n", q(&self.dock_size), q(&self.start_button), q(&self.start_image), q(&self.start_action));
         o += &format!("pinned = {}   # programs' paths, or Store apps' IDs\n", l(&self.dock_pinned));
         o += &format!("apps = {}   # pinned apps and open windows\nedge = {}   # bottom, top, left, right\n", b(self.dock_apps), q(self.dock_edge.name()));
         o += &format!("style = {}   # islands (its parts float), bar (one bar along the edge)\nalign = {}   # where the apps sit: start, center, end\n", q(&self.dock_style), q(&self.dock_align));
@@ -999,7 +999,7 @@ impl Config {
         o += &format!("far_left = {}   # and at the far ends of its edge\nfar_right = {}\n", z(&self.dock_far_left), z(&self.dock_far_right));
         o += "\n[topbar]\n";
         o += &format!("auto_hide = {}\ndodge_windows = {}   # true: masque la barre si une fenêtre est agrandie ou la touche\nhide_delay = {}\npush_pressure = {}   # pression souris au bord pour réafficher (0 = immédiat)\ninstant = {}   # true: sans animation ni délai\n", b(self.bar_auto_hide), b(self.bar_dodge), self.bar_hide_delay, self.bar_push, b(self.bar_instant));
-        o += &format!("bg = {}   # "" = couleur globale\nfg = {}\naccent = {}\nglass = {}   # "" = global, ou 0..100\ncorners = {}   # "" = global, sharp, soft, round\n", opt_hex(self.bar_bg), opt_hex(self.bar_fg), opt_hex(self.bar_accent), opt_u32(self.bar_glass), opt_str(&self.bar_corners));
+        o += &format!("bg = {}   # \"\" = couleur globale\nfg = {}\naccent = {}\nglass = {}   # \"\" = global, ou 0..100\ncorners = {}   # \"\" = global, sharp, soft, round\n", opt_hex(self.bar_bg), opt_hex(self.bar_fg), opt_hex(self.bar_accent), opt_u32(self.bar_glass), opt_str(&self.bar_corners));
         o += &format!("reserve = {}   # true: windows stop below the bar; false: it floats over them\n", b(self.bar_reserve));
         o += &format!("style = {}   # islands (each part floats), floating (one bar, clear of the edge), hanging (parts from the edge), bar (edge to edge), clear (no background)\nsize = {}   # small, medium, large\n", q(&self.bar_style), q(&self.bar_size));
         o += &format!("all_monitors = {}   # a top bar on every screen\nedge = {}   # top, bottom, left, right\n", b(self.bar_all_monitors), q(self.bar_edge.name()));
