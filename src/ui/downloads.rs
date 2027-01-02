@@ -2,12 +2,13 @@
 //! First click opens the panel with recent files; clicking the tile again while open
 //! closes the panel and opens the Downloads folder in Explorer.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::SystemTime;
+use std::time::{Instant, SystemTime};
 
-use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::UI::Input::KeyboardAndMouse::{TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent};
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -60,6 +61,23 @@ pub struct Downloads {
 
 thread_local! {
     static NEXT_GEN: Cell<u64> = const { Cell::new(1) };
+    static THUMB_CACHE: RefCell<HashMap<String, Arc<Image>>> = RefCell::new(HashMap::new());
+    static LAST_TILE_RECT: Cell<Option<RECT>> = const { Cell::new(None) };
+    static CLOSED_ON_TILE: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+fn cached_thumb(path: &str) -> Option<Arc<Image>> {
+    THUMB_CACHE.with(|c| c.borrow().get(path).cloned())
+}
+
+fn store_thumb(path: String, img: Arc<Image>) {
+    THUMB_CACHE.with(|c| {
+        let mut m = c.borrow_mut();
+        if m.len() > 80 {
+            m.clear();
+        }
+        m.insert(path, img);
+    });
 }
 
 impl Downloads {
@@ -137,30 +155,17 @@ fn scan_downloads() -> Vec<(String, String, String, bool)> {
     found.into_iter().map(|(_, p, n, s, d)| (p, n, s, d)).collect()
 }
 
-fn refresh_items(seq: u64) {
+fn refresh_thumbs(seq: u64, paths: Vec<(usize, String)>) {
+    if paths.is_empty() {
+        return;
+    }
     super::spawn("hull-downloads", move || {
-        let rows = scan_downloads();
-        let entries: Vec<Entry> = rows
-            .into_iter()
-            .map(|(path, name, size, is_dir)| Entry { path, name, size, is_dir, pic: None })
-            .collect();
-        let paths: Vec<(usize, String)> = entries.iter().enumerate().map(|(i, e)| (i, e.path.clone())).collect();
-        super::ui_call(move || {
-            with_app(|a| {
-                if a.downloads.generation != seq {
-                    return;
-                }
-                a.downloads.items = entries;
-                place(&mut a.downloads);
-                if a.downloads.open {
-                    render(a);
-                }
-            });
-        });
         for (idx, path) in paths {
             let pic = image::thumbnail(&path, ICON_PX).map(|(img, _)| img);
             let Some(pic) = pic else { continue };
+            let cache_key = path.clone();
             super::ui_call(move || {
+                store_thumb(cache_key, pic.clone());
                 with_app(|a| {
                     if a.downloads.generation != seq {
                         return;
@@ -179,8 +184,9 @@ fn refresh_items(seq: u64) {
 
 /// First click opens the floating Downloads stack; clicking again while open opens the folder in Explorer.
 pub fn click_tile() {
+    let just_closed_on_tile = CLOSED_ON_TILE.with(|c| c.take().is_some_and(|t| t.elapsed().as_millis() < 450));
     let is_open = with_app(|a| a.downloads.open).unwrap_or(false);
-    if is_open {
+    if is_open || just_closed_on_tile {
         close();
         files::open_downloads();
     } else {
@@ -192,14 +198,31 @@ pub fn open() {
     super::autohide::wake();
     let Some(hwnd) = with_app(|a| a.downloads.hwnd) else { return };
     super::close_popups_except(hwnd);
+    CLOSED_ON_TILE.with(|c| c.set(None));
     let seq = NEXT_GEN.with(|g| {
         let n = g.get().wrapping_add(1).max(1);
         g.set(n);
         n
     });
     let at = super::screens::panel_anchor(&[]);
+    LAST_TILE_RECT.with(|r| r.set(Some(at.item)));
+    // Populate items synchronously (fast metadata scan) so the window never flashes empty.
+    let rows = scan_downloads();
+    let mut missing = Vec::new();
+    let entries: Vec<Entry> = rows
+        .into_iter()
+        .enumerate()
+        .map(|(i, (path, name, size, is_dir))| {
+            let pic = cached_thumb(&path);
+            if pic.is_none() {
+                missing.push((i, path.clone()));
+            }
+            Entry { path, name, size, is_dir, pic }
+        })
+        .collect();
     with_app(|a| {
         let d = &mut a.downloads;
+        d.items = entries;
         d.open = true;
         d.generation = seq;
         d.hover = None;
@@ -213,7 +236,7 @@ pub fn open() {
     });
     draw::show(hwnd, true, true);
     crate::sys::tasks::activate(hwnd);
-    refresh_items(seq);
+    refresh_thumbs(seq, missing);
 }
 
 pub fn close() {
@@ -403,6 +426,16 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
             close();
         }
         WM_ACTIVATE if (wparam.0 & 0xFFFF) == 0 => {
+            // If losing focus because the user clicked the dock Downloads tile again, remember it
+            // so WM_LBUTTONUP on the tile opens the Downloads folder instead of reopening the popup.
+            let mut pt = POINT::default();
+            let on_tile = unsafe { GetCursorPos(&mut pt) }.is_ok()
+                && LAST_TILE_RECT.with(|r| r.get()).is_some_and(|rc| {
+                    pt.x >= rc.left - 8 && pt.x <= rc.right + 8 && pt.y >= rc.top - 8 && pt.y <= rc.bottom + 8
+                });
+            if on_tile {
+                CLOSED_ON_TILE.with(|c| c.set(Some(Instant::now())));
+            }
             close();
         }
         _ => return unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },

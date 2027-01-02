@@ -70,10 +70,12 @@ pub mod theme {
         FG.store(fg, Ordering::Relaxed);
     }
     fn bg() -> Color {
-        hex(BG.load(Ordering::Relaxed), 1.0)
+        let v = super::bar_look().bg.unwrap_or_else(|| BG.load(Ordering::Relaxed));
+        hex(v, 1.0)
     }
     fn fg() -> Color {
-        hex(FG.load(Ordering::Relaxed), 1.0)
+        let v = super::bar_look().fg.unwrap_or_else(|| FG.load(Ordering::Relaxed));
+        hex(v, 1.0)
     }
     fn luminance(c: Color) -> f32 {
         0.2126 * c.0 + 0.7152 * c.1 + 0.0722 * c.2
@@ -135,9 +137,10 @@ pub mod theme {
     pub fn tint() -> Color {
         accent().alpha(if light() { 0.15 } else { 0.18 })
     }
-    /// The accent, from the settings (default #7c8cff).
+    /// The accent, from the settings (default #7c8cff), or the active bar override.
     pub fn accent() -> Color {
-        hex(crate::ui::config::accent(), 1.0)
+        let v = super::bar_look().accent.unwrap_or_else(crate::ui::config::accent);
+        hex(v, 1.0)
     }
     /// Hull's logo colour: the settings' icon colour, else the accent.
     pub fn icon() -> Color {
@@ -274,9 +277,37 @@ const SOFT: f32 = 0.62;
 /// The shape from the settings.
 static CORNERS: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(Shape::Soft as u8);
 
+/// Per-bar appearance override (dock or top bar drawn independently from the global look).
+#[derive(Clone, Copy, Default, Debug, PartialEq)]
+pub struct BarLook {
+    pub bg: Option<u32>,
+    pub fg: Option<u32>,
+    pub accent: Option<u32>,
+    pub glass: Option<u32>,
+    pub corners: Option<Shape>,
+}
+
 thread_local! {
     /// Another shape than the settings', for a picture of it (see `Canvas::with_shape`).
     static OTHER: std::cell::Cell<Option<Shape>> = const { std::cell::Cell::new(None) };
+    /// Scoped override for drawing the dock or the top bar with its own look.
+    static BAR_LOOK: std::cell::Cell<BarLook> = const { std::cell::Cell::new(BarLook { bg: None, fg: None, accent: None, glass: None, corners: None }) };
+}
+
+fn bar_look() -> BarLook {
+    BAR_LOOK.try_with(|b| b.get()).unwrap_or_default()
+}
+
+/// Runs `f` with an independent colour/glass/corner override for one bar (dock or top bar).
+pub fn with_bar_look<T>(look: BarLook, f: impl FnOnce() -> T) -> T {
+    let prev = BAR_LOOK.with(|b| b.replace(look));
+    let out = f();
+    BAR_LOOK.with(|b| b.set(prev));
+    out
+}
+
+fn active_glass() -> u32 {
+    bar_look().glass.unwrap_or_else(|| GLASS.load(std::sync::atomic::Ordering::Relaxed)).min(100)
 }
 
 fn shape() -> Shape {
@@ -285,7 +316,7 @@ fn shape() -> Shape {
         2 => Shape::Round,
         _ => Shape::Soft,
     };
-    OTHER.try_with(|o| o.get()).ok().flatten().unwrap_or_else(set)
+    OTHER.try_with(|o| o.get()).ok().flatten().or_else(|| bar_look().corners).unwrap_or_else(set)
 }
 
 fn corner(w: f32, h: f32, r: f32) -> f32 {
@@ -1976,7 +2007,7 @@ impl Canvas<'_> {
     /// What a panel is drawn on: the background, in a rounded rectangle. As glass it takes the place of what was drawn there (the
     /// panel's own shadow), so only the windows behind it are seen through it.
     pub fn ground(&mut self, x: f32, y: f32, w: f32, h: f32, r: f32) {
-        let k = solidity(GLASS.load(std::sync::atomic::Ordering::Relaxed), super::glass::on());
+        let k = solidity(active_glass(), super::glass::on());
         let over = if k < 1.0 { self.rt.cast::<ID2D1DeviceContext>().ok() } else { None };
         unsafe {
             if let Some(d) = &over {
@@ -2035,7 +2066,7 @@ impl Canvas<'_> {
                 })
                 .collect()
         };
-        let col = theme::solid().alpha(solidity(GLASS.load(std::sync::atomic::Ordering::Relaxed), super::glass::on()));
+        let col = theme::solid().alpha(solidity(active_glass(), super::glass::on()));
         for far in [false, true] {
             let mut p = arc(r, far);
             p.push(at(if far { len } else { 0.0 }, thick));

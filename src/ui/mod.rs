@@ -386,6 +386,7 @@ pub fn run(opts: Options) {
     shelf::start(opts.use_config && opts.quit_after.is_none() && !std::env::args().any(|a| a == "--shots"));
     if opts.quit_after.is_none() && !std::env::args().any(|a| a == "--shots") {
         taskbar::refresh_trash();
+        taskbar::refresh_extras_icons();
     }
     let clip_on = hears_copies(&config::get());
     sys::clip::listen(tb_hwnd, clip_on);
@@ -1083,7 +1084,13 @@ pub fn apply_layout_change() {
 pub fn redraw_all() {
     with_app(|a| {
         (a.taskbar.away, a.topbar.away, a.island.away) = (None, None, false);
-        for h in [a.topbar.hwnd, a.island.hwnd, a.taskbar.hwnd, a.quick.hwnd, a.notif.panel, a.launcher.hwnd, a.settings.hwnd] {
+        for v in &a.topbar.views {
+            gdi::invalidate(v.hwnd);
+        }
+        for v in &a.taskbar.views {
+            gdi::invalidate(v.hwnd);
+        }
+        for h in [a.island.hwnd, a.quick.hwnd, a.notif.panel, a.launcher.hwnd, a.settings.hwnd] {
             gdi::invalidate(h);
         }
     });
@@ -1104,8 +1111,8 @@ pub fn apply_config(c: &config::Config, first: bool) {
     let size_changed = LAST_SIZE.with(|l| {
         let mut l = l.borrow_mut();
         let key = format!(
-            "{}|{}|{}|{}|{}|{:?}|{:?}|{}|{}|{}|{:?}",
-            c.dock_size, c.dock_reserve, c.bar_reserve, c.dock_all_monitors, c.bar_all_monitors, c.dock_edge, c.bar_edge, c.dock_style, c.bar_style, c.bar_size, config::empty()
+            "{}|{}|{}|{}|{}|{:?}|{:?}|{}|{}|{}|{}|{}|{:?}",
+            c.dock_size, c.dock_reserve, c.bar_reserve, c.dock_all_monitors, c.bar_all_monitors, c.dock_edge, c.bar_edge, c.dock_style, c.bar_style, c.bar_size, c.dock_dodge, c.bar_dodge, config::empty()
         );
         let ch = !l.is_empty() && *l != key;
         *l = key;

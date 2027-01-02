@@ -339,6 +339,10 @@ pub fn refit() {
     });
 }
 
+pub fn hwnd() -> HWND {
+    with_app(|a| a.island.hwnd).unwrap_or_default()
+}
+
 pub fn hidden(on: bool) {
     with_app(|a| unsafe {
         let _ = ShowWindow(a.island.hwnd, if on { SW_HIDE } else { SW_SHOWNOACTIVATE });
@@ -363,7 +367,8 @@ fn render(a: &mut App) {
         return;
     }
     let mut hits = Vec::new();
-    is.surf.draw(WIN_W, WIN_H, |c| {
+    let bar_look = super::config::get().bar_bar_look();
+    draw::with_bar_look(bar_look, || is.surf.draw(WIN_W, WIN_H, |c| {
         if h < 1.0 || w < 1.0 {
             return;
         }
@@ -374,7 +379,7 @@ fn render(a: &mut App) {
             c.rim(pill.x, pill.y, pill.w, pill.h, 13.0);
         }
         c.with_clip(pill.x, pill.y, pill.w, pill.h, 13.0, 1.0, |c| hits = draw_row(c, pill, &row));
-    });
+    }));
     (is.row, is.hits) = (row, hits);
     let (sx, sy) = origin(&is.surf);
     let s = is.surf.scale;

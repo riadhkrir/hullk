@@ -237,6 +237,7 @@ pub fn toggle_value(c: &Config, key: &str, sign_in: bool) -> bool {
         "dock_dodge" => c.dock_dodge,
         "dock_extras" => c.dock_extras,
         "bar_auto_hide" => c.bar_auto_hide,
+        "bar_dodge" => c.bar_dodge,
         "dock_reserve" => c.dock_reserve,
         "dock_previews" => c.dock_previews,
         "dock_preview_minimized" => c.dock_preview_minimized,
@@ -272,6 +273,7 @@ pub fn flip(c: &mut Config, key: &str) {
         "dock_dodge" => &mut c.dock_dodge,
         "dock_extras" => &mut c.dock_extras,
         "bar_auto_hide" => &mut c.bar_auto_hide,
+        "bar_dodge" => &mut c.bar_dodge,
         "dock_reserve" => &mut c.dock_reserve,
         "dock_previews" => &mut c.dock_previews,
         "dock_preview_minimized" => &mut c.dock_preview_minimized,
@@ -322,6 +324,10 @@ pub fn seg_options(key: &str) -> &'static [&'static str] {
         "note_pos" => &["Haut centre", "Haut droite", "Bas droite"],
         "dock_delay" | "bar_delay" => &["Instantané", "0,2 s", "0,5 s", "1 s", "2 s"],
         "dock_push" | "bar_push" => &["Immédiat", "Léger", "Moyen", "Fort"],
+        "dock_extras_style" => &["Natives", "Minimalistes"],
+        "dock_corners" | "bar_corners" => &["Global", "Vifs", "Doux", "Ronds"],
+        "dock_glass" | "bar_glass" => &["Global", "0 %", "25 %", "50 %", "75 %", "100 %"],
+        "start_action" => &["Recherche", "Vue tâches", "Centre", "Réglages", "Presse-p.", "Appli…"],
         "dock_size" | "bar_size" => &["Petit", "Moyen", "Grand"],
         "dock_shelf" => &["Si besoin", "Toujours", "Non"],
         "start_button" => &["Windows", "Loupe", "Hull", "Image", "Aucun"],
@@ -363,6 +369,44 @@ const PICK_RIGHT: [&str; 3] = ["values", "copy", "cancel"];
 const DOCK_SIZE: [&str; 3] = ["small", "medium", "large"];
 const START: [&str; 5] = ["windows", "search", "hull", "image", "none"];
 const PUSH: [u32; 4] = [0, 60, 120, 240];
+const BAR_GLASS: [Option<u32>; 6] = [None, Some(0), Some(25), Some(50), Some(75), Some(100)];
+const START_ACTIONS: [&str; 5] = ["", "cmd:overview", "cmd:control", "cmd:settings", "cmd:clipboard"];
+
+fn opt_corners_val(v: &Option<String>) -> usize {
+    match v.as_deref() {
+        Some("sharp") => 1,
+        Some("soft") => 2,
+        Some("round") => 3,
+        _ => 0,
+    }
+}
+
+fn opt_corners_set(i: usize) -> Option<String> {
+    match i {
+        1 => Some("sharp".into()),
+        2 => Some("soft".into()),
+        3 => Some("round".into()),
+        _ => None,
+    }
+}
+
+fn opt_glass_val(v: Option<u32>) -> usize {
+    match v {
+        None => 0,
+        Some(n) => BAR_GLASS[1..].iter().enumerate().min_by_key(|(_, g)| g.unwrap_or(0).abs_diff(n)).map(|(i, _)| i + 1).unwrap_or(1),
+    }
+}
+
+fn start_action_val(act: &str) -> usize {
+    let a = act.trim();
+    if a.is_empty() || a == "search" {
+        0
+    } else if let Some(i) = START_ACTIONS[1..].iter().position(|x| *x == a) {
+        i + 1
+    } else {
+        5
+    }
+}
 
 pub fn seg_value(c: &Config, key: &str) -> usize {
     let of = |v: &str, all: &[&str], d: usize| all.iter().position(|a| *a == v).unwrap_or(d);
@@ -380,6 +424,12 @@ pub fn seg_value(c: &Config, key: &str) -> usize {
         "dock_delay" => delay_value(c.dock_instant, c.dock_hide_delay),
         "dock_push" => nearest(c.dock_push, &PUSH),
         "bar_push" => nearest(c.bar_push, &PUSH),
+        "dock_extras_style" => (c.dock_extras_style == "minimal") as usize,
+        "dock_corners" => opt_corners_val(&c.dock_corners),
+        "bar_corners" => opt_corners_val(&c.bar_corners),
+        "dock_glass" => opt_glass_val(c.dock_glass),
+        "bar_glass" => opt_glass_val(c.bar_glass),
+        "start_action" => start_action_val(&c.start_action),
         "bar_delay" => delay_value(c.bar_instant, c.bar_hide_delay),
         "dock_size" => of(&c.dock_size, &DOCK_SIZE, 1),
         "dock_shelf" => of(&c.dock_shelf, &SHELF, 0),
@@ -415,6 +465,18 @@ pub fn set_seg(c: &mut Config, key: &str, i: usize) {
         "dock_delay" => set_delay(&mut c.dock_instant, &mut c.dock_hide_delay, i),
         "dock_push" => c.dock_push = PUSH[i.min(3)],
         "bar_push" => c.bar_push = PUSH[i.min(3)],
+        "dock_extras_style" => c.dock_extras_style = if i == 1 { "minimal" } else { "native" }.into(),
+        "dock_corners" => c.dock_corners = opt_corners_set(i),
+        "bar_corners" => c.bar_corners = opt_corners_set(i),
+        "dock_glass" => c.dock_glass = BAR_GLASS[i.min(5)],
+        "bar_glass" => c.bar_glass = BAR_GLASS[i.min(5)],
+        "start_action" => {
+            if i < 5 {
+                c.start_action = START_ACTIONS[i].into();
+            } else if start_action_val(&c.start_action) != 5 {
+                c.start_action = "C:\\Windows\\explorer.exe".into();
+            }
+        }
         "bar_delay" => set_delay(&mut c.bar_instant, &mut c.bar_hide_delay, i),
         "dock_size" => c.dock_size = DOCK_SIZE[i.min(2)].into(),
         "dock_shelf" => c.dock_shelf = SHELF[i.min(2)].into(),
@@ -439,6 +501,12 @@ pub fn colour_value(c: &Config, key: &str) -> u32 {
         "accent" => c.accent,
         "background" => c.background,
         "foreground" => c.foreground,
+        "dock_bg" => c.dock_bg.unwrap_or(c.background),
+        "dock_fg" => c.dock_fg.unwrap_or(c.foreground),
+        "dock_accent" => c.dock_accent.unwrap_or(c.accent),
+        "bar_bg" => c.bar_bg.unwrap_or(c.background),
+        "bar_fg" => c.bar_fg.unwrap_or(c.foreground),
+        "bar_accent" => c.bar_accent.unwrap_or(c.accent),
         _ => c.icon_color.unwrap_or(c.accent),
     }
 }
@@ -448,13 +516,44 @@ pub fn set_colour(c: &mut Config, key: &str, v: u32) {
         "accent" => c.accent = v,
         "background" => c.background = v,
         "foreground" => c.foreground = v,
+        "dock_bg" => c.dock_bg = Some(v),
+        "dock_fg" => c.dock_fg = Some(v),
+        "dock_accent" => c.dock_accent = Some(v),
+        "bar_bg" => c.bar_bg = Some(v),
+        "bar_fg" => c.bar_fg = Some(v),
+        "bar_accent" => c.bar_accent = Some(v),
         _ => c.icon_color = Some(v),
+    }
+}
+
+pub fn clear_colour(c: &mut Config, key: &str) {
+    match key {
+        "icon_color" => c.icon_color = None,
+        "dock_bg" => c.dock_bg = None,
+        "dock_fg" => c.dock_fg = None,
+        "dock_accent" => c.dock_accent = None,
+        "bar_bg" => c.bar_bg = None,
+        "bar_fg" => c.bar_fg = None,
+        "bar_accent" => c.bar_accent = None,
+        _ => {}
+    }
+}
+
+pub fn is_opt_colour_none(c: &Config, key: &str) -> bool {
+    match key {
+        "dock_bg" => c.dock_bg.is_none(),
+        "dock_fg" => c.dock_fg.is_none(),
+        "dock_accent" => c.dock_accent.is_none(),
+        "bar_bg" => c.bar_bg.is_none(),
+        "bar_fg" => c.bar_fg.is_none(),
+        "bar_accent" => c.bar_accent.is_none(),
+        _ => false,
     }
 }
 
 pub fn field_value(c: &Config, key: &str) -> String {
     match key {
-        "accent" | "background" | "foreground" | "icon_color" => format!("#{:06x}", colour_value(c, key)),
+        "accent" | "background" | "foreground" | "icon_color" | "dock_bg" | "dock_fg" | "dock_accent" | "bar_bg" | "bar_fg" | "bar_accent" => format!("#{:06x}", colour_value(c, key)),
         "font" => c.font.clone(),
         "mono_font" => c.mono_font.clone(),
         "weather_place" => c.weather_place.clone(),
@@ -468,8 +567,8 @@ pub fn set_field(c: &mut Config, key: &str, v: &str) -> bool {
     match key {
         "font" => c.font = v.to_string(),
         "mono_font" => c.mono_font = v.to_string(),
-        "icon_color" if v.is_empty() => c.icon_color = None,
-        "accent" | "background" | "foreground" | "icon_color" => {
+        k @ ("icon_color" | "dock_bg" | "dock_fg" | "dock_accent" | "bar_bg" | "bar_fg" | "bar_accent") if v.is_empty() => clear_colour(c, k),
+        "accent" | "background" | "foreground" | "icon_color" | "dock_bg" | "dock_fg" | "dock_accent" | "bar_bg" | "bar_fg" | "bar_accent" => {
             let h = v.trim_start_matches('#');
             let Some(n) = (h.len() == 6).then(|| u32::from_str_radix(h, 16).ok()).flatten() else { return false };
             set_colour(c, key, n);
@@ -521,6 +620,12 @@ pub fn reset(c: &mut Config, what: What) {
         "background" => c.background = d.background,
         "foreground" => c.foreground = d.foreground,
         "icon_color" => c.icon_color = d.icon_color,
+        "dock_bg" => c.dock_bg = d.dock_bg,
+        "dock_fg" => c.dock_fg = d.dock_fg,
+        "dock_accent" => c.dock_accent = d.dock_accent,
+        "bar_bg" => c.bar_bg = d.bar_bg,
+        "bar_fg" => c.bar_fg = d.bar_fg,
+        "bar_accent" => c.bar_accent = d.bar_accent,
         "font" => c.font = d.font,
         "mono_font" => c.mono_font = d.mono_font,
         "dock_edge" => c.set_edge(true, d.dock_edge),
@@ -604,7 +709,10 @@ fn dock_rows(c: &Config, st: &State, pins: &[String]) -> Vec<Row> {
     }
     v.push(seg("dock_style", "Forme", "Îlots flottants ou barre continue le long du bord.", "style islands bar"));
     v.push(seg("dock_align", "Alignement des applis", "Position des icônes le long du dock.", "align centre middle"));
-    v.push(toggle("dock_extras", "Corbeille et Téléchargements", "Affiche un îlot à droite du dock avec le dossier Téléchargements et la Corbeille.", "trash recycle bin downloads right dock"));
+    v.push(toggle("dock_extras", "Corbeille et Téléchargements", "Affiche le dossier Téléchargements et la Corbeille à droite du dock.", "trash recycle bin downloads right dock"));
+    if c.dock_extras {
+        v.push(seg("dock_extras_style", "Style des icônes", "Icônes natives Windows (Téléchargements et Corbeille) ou icônes minimalistes.", "icons native minimal trash downloads style"));
+    }
     v.push(toggle("dock_all_monitors", "Sur tous les écrans", "Affiche un dock sur chaque écran.", "monitor display multiple"));
     if c.dock_all_monitors {
         v.push(seg("dock_windows", "Fenêtres affichées", "Toutes les fenêtres ou uniquement celles de cet écran.", "monitor display"));
@@ -638,11 +746,22 @@ fn dock_rows(c: &Config, st: &State, pins: &[String]) -> Vec<Row> {
         v.push(set(Kind::Pin(i), "", &name, "", "pinned app unpin"));
     }
     v.push(Row::Head("Bouton Démarrer"));
-    v.push(seg("start_button", "Bouton Démarrer", "Icône de la première tuile (ouvre la recherche).", "logo windows picture image"));
+    v.push(seg("start_button", "Bouton Démarrer", "Icône de la première tuile du dock.", "logo windows picture image"));
     if c.start_button == "image" {
-        let name = if c.start_image.is_empty() { "PNG, JPEG, ICO or BMP.".to_string() } else { util::file_name(&c.start_image).to_string() };
+        let name = if c.start_image.is_empty() { "PNG, JPEG, ICO ou BMP.".to_string() } else { util::file_name(&c.start_image).to_string() };
         v.push(set(Kind::Button("Choisir…"), "choose_image", "Image personnalisée", name, "image logo start"));
     }
+    v.push(seg("start_action", "Action au clic", "Fonction Hull ou application personnalisée lancée par le bouton Démarrer.", "start button action command app launch custom"));
+    if start_action_val(&c.start_action) == 5 {
+        let name = if c.start_action.is_empty() { "Aucun programme choisi.".to_string() } else { util::file_name(&c.start_action).to_string() };
+        v.push(set(Kind::Button("Choisir…"), "choose_start_app", "Application personnalisée", name, "start app exe lnk custom"));
+    }
+    v.push(Row::Head("Apparence du dock"));
+    v.push(seg("dock_corners", "Coins", "Arrondi des coins propre au dock (indépendant du thème global).", "corners round sharp soft dock look"));
+    v.push(seg("dock_glass", "Transparence", "Effet verre propre au dock (indépendant du thème global).", "glass transparency opacity dock look"));
+    v.push(set(Kind::Colour, "dock_bg", "Couleur de fond", "Fond propre au dock (laisser sur Global pour suivre le thème).", "background color colour dock look"));
+    v.push(set(Kind::Colour, "dock_fg", "Couleur du texte", "Texte et icônes propres au dock.", "foreground text color colour dock look"));
+    v.push(set(Kind::Colour, "dock_accent", "Couleur d'accent", "Accent propre au dock.", "accent color colour dock look"));
     if c.zone_of("tray").is_some_and(|z| z > 2) {
         v.extend(tray_rows(st));
     }
@@ -653,16 +772,26 @@ fn bar_rows(c: &Config, st: &State) -> Vec<Row> {
     let mut v = vec![
         seg("bar_edge", "Position", "Côté de l'écran où se trouve la barre. L'îlot nécessite le haut.", "edge position placement side"),
         toggle("bar_auto_hide", "Masquer automatiquement", "La barre se replie hors du bord. Appuyez la souris contre le bord pour l'afficher.", "auto-hide autohide always show behaviour delay"),
+        toggle("bar_dodge", "Masquer sous les fenêtres", "La barre reste visible par défaut et se masque uniquement lorsqu'une fenêtre la touche ou est maximisée.", "dodge smart hide window maximized"),
     ];
     if c.bar_auto_hide {
         v.push(seg("bar_delay", "Délai de masquage", "Temps avant que la barre ne se replie.", "instant instantly at once animation speed fast delay auto-hide show"));
         v.push(seg("bar_push", "Pression au bord", "Force à exercer avec la souris sur le bord pour réafficher la barre.", "push pressure edge reveal mac gnome"));
     } else {
+        if c.bar_dodge {
+            v.push(seg("bar_push", "Pression au bord", "Force à exercer avec la souris sur le bord pour réafficher la barre.", "push pressure edge reveal mac gnome"));
+        }
         v.push(toggle("bar_reserve", "Réserver l'espace", "Les fenêtres s'arrêtent sous la barre. Désactivé : elle flotte au-dessus.", "take up space reserve float maximised"));
     }
     v.push(seg("bar_style", "Forme", "Style visuel de la barre supérieure.", "style islands bar floating hanging notch clear transparent look"));
     v.push(seg("bar_size", "Taille", "Hauteur et échelle de la barre supérieure.", "height thick small large text icons"));
     v.push(toggle("bar_all_monitors", "Sur tous les écrans", "Affiche la barre sur chaque écran.", "monitor display multiple"));
+    v.push(Row::Head("Apparence de la barre"));
+    v.push(seg("bar_corners", "Coins", "Arrondi des coins propre à la barre supérieure.", "corners round sharp soft topbar look"));
+    v.push(seg("bar_glass", "Transparence", "Effet verre propre à la barre supérieure.", "glass transparency opacity topbar look"));
+    v.push(set(Kind::Colour, "bar_bg", "Couleur de fond", "Fond propre à la barre supérieure (Global pour suivre le thème).", "background color colour topbar look"));
+    v.push(set(Kind::Colour, "bar_fg", "Couleur du texte", "Texte et icônes propres à la barre supérieure.", "foreground text color colour topbar look"));
+    v.push(set(Kind::Colour, "bar_accent", "Couleur d'accent", "Accent propre à la barre supérieure.", "accent color colour topbar look"));
     if c.zone_of("tray").is_some_and(|z| z <= 2) {
         v.extend(tray_rows(st));
     }
@@ -940,10 +1069,12 @@ pub fn pretty_program(p: &str) -> String {
 mod tests {
     use super::*;
 
-    const SETTINGS: [&str; 81] = [
+    const SETTINGS: [&str; 94] = [
         "limit_emails", "dock_attention", "wallpaper_colours", "glass", "search_everywhere", "search_web", "fahrenheit", "remind", "island_timer", "island_event", "island_in-use", "island_media", "island_codes", "island_shots", "island_agents",
-        "accent", "background", "foreground", "icon_color", "font", "mono_font", "text_size", "clock_24h", "corners", "reduce_motion", "dock_edge", "dock_auto_hide", "dock_dodge", "dock_extras", "dock_push", "bar_push", "dock_delay", "dock_reserve", "dock_style", "dock_align",
-        "dock_all_monitors", "dock_windows", "dock_apps", "dock_hide_minimized", "dock_shelf", "dock_shelf_keep", "dock_size", "dock_magnify", "dock_previews", "dock_preview_minimized", "start_button", "tray", "bar_edge", "bar_auto_hide", "bar_delay", "bar_reserve", "bar_style", "bar_size", "bar_all_monitors", "dnd", "note_pos",
+        "accent", "background", "foreground", "icon_color", "font", "mono_font", "text_size", "clock_24h", "corners", "reduce_motion", "dock_edge", "dock_auto_hide", "dock_dodge", "dock_extras", "dock_extras_style", "dock_push", "bar_push", "dock_delay", "dock_reserve", "dock_style", "dock_align",
+        "dock_bg", "dock_fg", "dock_accent", "dock_glass", "dock_corners", "start_action",
+        "dock_all_monitors", "dock_windows", "dock_apps", "dock_hide_minimized", "dock_shelf", "dock_shelf_keep", "dock_size", "dock_magnify", "dock_previews", "dock_preview_minimized", "start_button", "tray", "bar_edge", "bar_auto_hide", "bar_dodge", "bar_delay", "bar_reserve", "bar_style", "bar_size", "bar_all_monitors", "dnd", "note_pos",
+        "bar_bg", "bar_fg", "bar_accent", "bar_glass", "bar_corners",
         "osd_pos", "three_click", "four_click", "three_left", "three_right", "three_up", "three_down", "four_left", "four_right", "four_up", "four_down", "takeover", "take_alt_tab", "take_win_keys", "take_banners", "take_osd", "clipboard_history", "clipboard_items", "clipboard_days", "picker_format", "picker_left", "picker_right", "auto_update", "sign_in", "cli_path",
     ];
 
@@ -959,7 +1090,7 @@ mod tests {
                 flip(&mut c, k);
             }
         }
-        for k in ["accent", "background", "foreground", "icon_color"] {
+        for k in ["accent", "background", "foreground", "icon_color", "dock_bg", "dock_fg", "dock_accent", "bar_bg", "bar_fg", "bar_accent"] {
             set_colour(&mut c, k, 0x123456);
         }
         (c.font, c.mono_font) = ("Inter".into(), "Iosevka".into());

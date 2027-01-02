@@ -236,11 +236,13 @@ pub struct BarView {
     slots: Vec<(usize, usize, R)>,
     /// How far left of `rest`, and above it, the picture begins (in the bar's DIPs).
     lead: (f32, f32),
+    /// Independent auto-hide / dodge state for secondary monitor bars (`views[0]` uses `App::bar_reveal`).
+    pub reveal: super::autohide::Reveal,
 }
 
 impl BarView {
     fn new(hwnd: HWND, monitor: RECT) -> BarView {
-        BarView { hwnd, monitor, surf: Surface::new(hwnd), hits: Vec::new(), hover: None, pressed: None, rest: RECT::default(), hidden_for_fullscreen: false, slots: Vec::new(), lead: (0.0, 0.0) }
+        BarView { hwnd, monitor, surf: Surface::new(hwnd), hits: Vec::new(), hover: None, pressed: None, rest: RECT::default(), hidden_for_fullscreen: false, slots: Vec::new(), lead: (0.0, 0.0), reveal: super::autohide::Reveal::new() }
     }
 
     /// Hidden under a full-screen app, or back from under it.
@@ -425,7 +427,7 @@ pub fn place(hwnd: HWND, shell: bool, first: bool) {
     let s = if main { gdi::screen() } else { with_app(|a| a.topbar.view(hwnd).map(|v| v.monitor)).flatten().unwrap_or_else(gdi::screen) };
     let s = super::beside_other(s, false, hwnd);
     let strip = sys::appbar::strip(s, edge, t);
-    let rc = if shell {
+    let raw_rc = if shell {
         strip
     } else if !cfg.bar_reserves() {
         sys::appbar::unregister(hwnd);
@@ -435,22 +437,27 @@ pub fn place(hwnd: HWND, shell: bool, first: bool) {
     } else {
         sys::appbar::place_on(hwnd, edge, t, super::WM_HULL_APPBAR, s)
     };
-    // Hidden, it stays past its edge, and is drawn again: nothing else would take it off the screen (a bar with nothing on it
-    // has no edge to touch).
-    let ((x, y), covered) = with_app(|a| {
+    // Keep the bar strictly inside its assigned monitor so stacked multi-monitor setups never jump across a seam.
+    let rc = if raw_rc.left < s.left || raw_rc.right > s.right || raw_rc.top < s.top || raw_rc.bottom > s.bottom || raw_rc.right <= raw_rc.left || raw_rc.bottom <= raw_rc.top {
+        strip
+    } else {
+        raw_rc
+    };
+    // Keep the HWND anchored at `rc` (sliding happens clipped inside the surface so stacked monitors never bleed).
+    let covered = with_app(|a| {
         let covered = a.topbar.view(hwnd).is_some_and(|v| {
             v.rest = rc;
             v.hidden_for_fullscreen
         });
         a.topbar.away = None;
-        (a.bar_reveal.spot(rc, edge, t + gdi::px(hwnd, 4)), covered)
+        covered
     })
-    .unwrap_or(((rc.left, rc.top), false));
+    .unwrap_or(false);
     if shell && main {
         super::shell_work_area();
     }
     unsafe {
-        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, rc.right - rc.left, rc.bottom - rc.top, SWP_NOACTIVATE);
+        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, SWP_NOACTIVATE);
     }
     gdi::invalidate(hwnd);
     // Under a full-screen app it stays hidden: `set_fullscreen` brings it back.
@@ -1329,8 +1336,12 @@ pub fn drop_parts(len: f32, island: Option<f32>, end: f32) -> [(f32, f32); 3] {
 
 /// Draws every screen's bar (a redraw of any of them draws them all).
 fn render(a: &mut App) {
-    // Slid away, nobody sees it change: it is drawn as it comes out.
-    let away = a.bar_reveal.away(a.topbar.views.len()).filter(|_| !a.topbar.flyout.pres.open && a.topbar.flyout.pres.gone());
+    // Skip only when every monitor's bar is slid away and still.
+    let all_away = a.bar_reveal.away(1).is_some()
+        && a.topbar.views.iter().skip(1).all(|v| v.reveal.away(1).is_some())
+        && !a.topbar.flyout.pres.open
+        && a.topbar.flyout.pres.gone();
+    let away = all_away.then_some(a.topbar.views.len());
     if away.is_some() && away == a.topbar.away {
         return;
     }
@@ -1429,8 +1440,12 @@ fn fits(left: f32, middle: f32, right: f32, width: f32, side: f32) -> bool {
 
 fn render_view(a: &mut App, vi: usize) {
     let cfg = config::get();
-    let reveal = a.bar_reveal.value();
-    let reveal_moving = a.bar_reveal.moving();
+    let bar_look = cfg.bar_bar_look();
+    let (reveal, reveal_moving) = if vi == 0 {
+        (a.bar_reveal.value(), a.bar_reveal.moving())
+    } else {
+        (a.topbar.views[vi].reveal.value(), a.topbar.views[vi].reveal.moving())
+    };
     let hwnd = a.topbar.views[vi].hwnd;
     // The tray arrow follows the tray's state.
     {
@@ -1458,7 +1473,8 @@ fn render_view(a: &mut App, vi: usize) {
     let pad = if whole { 0.0 } else { geo.pad };
     let side = geo.side();
     // Its length along the edge.
-    let width = if vert { rest.bottom - rest.top } else { rest.right - rest.left } as f32 / scale;
+    let raw_w = if vert { rest.bottom - rest.top } else { rest.right - rest.left };
+    let width = (if raw_w > 0 { raw_w } else if vert { tb.views[vi].monitor.bottom - tb.views[vi].monitor.top } else { tb.views[vi].monitor.right - tb.views[vi].monitor.left }).max(1) as f32 / scale;
     let zones = [cfg.left.clone(), cfg.center.clone(), cfg.right.clone()];
     for step in 0..3 {
         ctx.squeeze = step;
@@ -1491,7 +1507,20 @@ fn render_view(a: &mut App, vi: usize) {
         _ => {}
     }
     v.lead = edges;
-    v.surf.draw(sw, sh, |c| {
+    let slide_dip = (1.0 - reveal) * (total + 2.0);
+    let (sdx, sdy) = match edge {
+        Edge::Top => (0.0, -slide_dip),
+        Edge::Bottom => (0.0, slide_dip),
+        Edge::Left => (-slide_dip, 0.0),
+        Edge::Right => (slide_dip, 0.0),
+    };
+    let hidden_now = reveal <= 0.001 && !reveal_moving && !super::shots::active() && !super::film::on();
+    draw::with_bar_look(bar_look, || v.surf.draw(sw, sh, |c| {
+        if hidden_now {
+            return;
+        }
+        c.push_clip(R::new(0.0, 0.0, sw, sh));
+        c.with_transform(1.0, 0.0, 0.0, sdx, sdy, |c| {
         // From (along the bar, in from the screen's edge) to the picture.
         let at = |u: f32, n: f32| match edge {
             Edge::Top => (u, n),
@@ -1624,13 +1653,14 @@ fn render_view(a: &mut App, vi: usize) {
                 c.rrect(m.x, m.y, m.w, m.h, 1.5, theme::accent());
             }
         }
-    });
+        });
+        c.pop_clip();
+    }));
     v.hits = hits;
     v.slots = slots;
-    let off = ((1.0 - reveal) * (total + 4.0) * scale) as i32;
     if !v.hidden_for_fullscreen {
-        let (x, y) = slid(rest, edge, off);
-        v.surf.present(x - v.surf.px(edges.0), y - v.surf.px(edges.1), 1.0);
+        let alpha = if hidden_now { 0.0 } else { 1.0 };
+        v.surf.present(rest.left - v.surf.px(edges.0), rest.top - v.surf.px(edges.1), alpha);
     }
     if moving {
         anim::frame(hwnd);
@@ -2618,6 +2648,12 @@ unsafe extern "system" fn view_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
             }
             LRESULT(0)
         }
+        WM_DPICHANGED => {
+            let shell = with_app(|a| a.mode == sys::mode::Mode::Shell).unwrap_or(false);
+            place(hwnd, shell, false);
+            gdi::invalidate(hwnd);
+            LRESULT(0)
+        }
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
         WM_CLOSE => LRESULT(0),
         _ => unsafe { DefWindowProcW(hwnd, msg, wparam, lparam) },
@@ -2645,6 +2681,15 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
         WM_DISPLAYCHANGE | WM_DPICHANGED => {
             let shell = with_app(|a| a.mode == sys::mode::Mode::Shell).unwrap_or(false);
             place(hwnd, shell, false);
+            if msg == WM_DISPLAYCHANGE {
+                super::screens::sync();
+            } else {
+                let extra: Vec<HWND> = with_app(|a| a.topbar.views.iter().skip(1).map(|v| v.hwnd).collect()).unwrap_or_default();
+                for h in extra {
+                    place(h, shell, false);
+                }
+            }
+            gdi::invalidate(super::island::hwnd());
             LRESULT(0)
         }
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),

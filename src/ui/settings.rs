@@ -63,7 +63,7 @@ fn presets(key: &str) -> Vec<Option<u32>> {
             }
             v.into_iter().map(Some).collect()
         }
-        "icon_color" => std::iter::once(None).chain(ICON_COLOURS.map(Some)).collect(),
+        "icon_color" | "dock_bg" | "dock_fg" | "dock_accent" | "bar_bg" | "bar_fg" | "bar_accent" => std::iter::once(None).chain(ICON_COLOURS.map(Some)).collect(),
         _ => Vec::new(),
     }
 }
@@ -664,7 +664,7 @@ fn act(c: Ctl) {
             let Some(v) = presets(key).get(i).copied() else { return };
             apply(|c| match v {
                 Some(v) => model::set_colour(c, key, v),
-                None => c.icon_color = None,
+                None => model::clear_colour(c, key),
             });
             let now = colour::to_hsv(model::colour_value(&config::get(), key));
             with(|s| s.hsv = now);
@@ -785,6 +785,7 @@ fn act(c: Ctl) {
         Ctl::Button("show_apps") => apply(|c| c.dock_apps = true),
         Ctl::Button("win_keys_on") => apply(|c| c.take_win_keys = true),
         Ctl::Button("choose_image") => choose_image(),
+        Ctl::Button("choose_start_app") => choose_start_app(),
         Ctl::Button("restart") => restart(&["settings"]),
         Ctl::Button("quit") => super::quit(),
         Ctl::Button("update") => super::update::press(),
@@ -1167,6 +1168,34 @@ fn choose_image() {
         c.start_image = path;
         c.start_button = "image".into();
     });
+}
+
+/// A file dialog for assigning a custom program or shortcut to the Start button.
+fn choose_start_app() {
+    use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
+    let owner = with_app(|a| a.settings.hwnd).unwrap_or_default();
+    let picked = unsafe {
+        let Ok(d) = CoCreateInstance::<_, IFileOpenDialog>(&FileOpenDialog, None, CLSCTX_INPROC_SERVER) else { return };
+        let filters = [
+            COMDLG_FILTERSPEC { pszName: w!("Applications"), pszSpec: w!("*.exe;*.lnk;*.bat;*.cmd") },
+            COMDLG_FILTERSPEC { pszName: w!("Tous les fichiers"), pszSpec: w!("*.*") },
+        ];
+        let _ = d.SetFileTypes(&filters);
+        let _ = d.SetTitle(w!("Action du bouton Démarrer"));
+        if d.Show(Some(owner)).is_err() {
+            return;
+        }
+        let Ok(res) = d.GetResult() else { return };
+        let Ok(p) = res.GetDisplayName(SIGDN_FILESYSPATH) else { return };
+        let s = util::pwstr_to_string(p);
+        windows::Win32::System::Com::CoTaskMemFree(Some(p.0 as *const _));
+        s
+    };
+    if !picked.is_empty() {
+        apply(|c| c.start_action = picked);
+    }
 }
 
 /// Windows' own dialog for a picture, or for a folder.

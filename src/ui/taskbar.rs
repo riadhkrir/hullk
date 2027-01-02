@@ -89,6 +89,7 @@ fn parts<const N: usize>(ws: [f32; N]) -> ([f32; N], f32) {
     (at, u)
 }
 const GAP: f32 = 6.0;
+const EXTRAS_GAP: f32 = 2.0;
 /// How much brighter than what is only chosen a tile is whose menu or panel is open.
 const OPEN: f32 = 1.5;
 
@@ -475,7 +476,7 @@ pub fn place(hwnd: HWND, shell: bool, first: bool) {
     let s = if main { gdi::screen() } else { with_app(|a| a.taskbar.view(hwnd).map(|v| v.monitor)).flatten().unwrap_or_else(gdi::screen) };
     let s = super::beside_other(s, true, hwnd);
     let strip = sys::appbar::strip(s, edge, t);
-    let rc = if shell {
+    let raw_rc = if shell {
         // Nobody answers appbar messages without Explorer: take the strip and set the work area ourselves (the main
         // screen's; another screen's dock floats).
         strip
@@ -488,22 +489,26 @@ pub fn place(hwnd: HWND, shell: bool, first: bool) {
     } else {
         sys::appbar::place_on(hwnd, edge, t, super::WM_HULL_APPBAR, s)
     };
-    // Hidden, it stays past its edge, and is drawn again: nothing else would take it off the screen (a bar with nothing on it
-    // has no edge to touch).
-    let ((x, y), covered) = with_app(|a| {
+    let rc = if raw_rc.left < s.left || raw_rc.right > s.right || raw_rc.top < s.top || raw_rc.bottom > s.bottom || raw_rc.right <= raw_rc.left || raw_rc.bottom <= raw_rc.top {
+        strip
+    } else {
+        raw_rc
+    };
+    // Keep the HWND anchored inside its monitor (sliding happens clipped inside the surface so stacked monitors never bleed).
+    let covered = with_app(|a| {
         let covered = a.taskbar.view(hwnd).is_some_and(|v| {
             v.rest = rc;
             v.hidden_for_fullscreen
         });
         a.taskbar.away = None;
-        (a.dock_reveal.spot(rc, edge, t + gdi::px(hwnd, 4)), covered)
+        covered
     })
-    .unwrap_or(((rc.left, rc.top), false));
+    .unwrap_or(false);
     if shell && main {
         super::shell_work_area();
     }
     unsafe {
-        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, rc.right - rc.left, rc.bottom - rc.top, SWP_NOACTIVATE);
+        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, SWP_NOACTIVATE);
     }
     if !shell && main {
         super::beside_work_area();
@@ -925,7 +930,7 @@ fn render_view(a: &mut App, vi: usize) {
     let side = if bar_style { 0.0 } else { 8.0 };
     let room = |w: f32| if w > 0.0 { w + 12.0 + 8.0 } else { 0.0 };
     // Downloads and Trash live inside the main dock pill, separated on the right like macOS.
-    let extras_w = if cfg.dock_extras { tile_max * 2.0 + GAP } else { 0.0 };
+    let extras_w = if cfg.dock_extras { tile_max * 2.0 + EXTRAS_GAP } else { 0.0 };
     let (lo, hi) = (side + room(flw), len - side - room(frw));
     // The shelf's island sits past the apps, or before them where those end the dock.
     let shelf_w = tile_max + 12.0;
@@ -1044,7 +1049,21 @@ fn render_view(a: &mut App, vi: usize) {
         Edge::Left => (1.0, 0.0),
         Edge::Right => (-1.0, 0.0),
     };
-    v.surf.draw(sw, sh, |c| {
+    let dock_look = cfg.dock_bar_look();
+    let slide_dip = (1.0 - reveal) * (thickness() + 4.0);
+    let (sdx, sdy) = match edge {
+        Edge::Bottom => (0.0, slide_dip),
+        Edge::Top => (0.0, -slide_dip),
+        Edge::Left => (-slide_dip, 0.0),
+        Edge::Right => (slide_dip, 0.0),
+    };
+    let hidden_now = reveal <= 0.001 && !reveal_moving && !super::shots::active() && !super::film::on();
+    draw::with_bar_look(dock_look, || v.surf.draw(sw, sh, |c| {
+        if hidden_now {
+            return;
+        }
+        c.push_clip(R::new(0.0, 0.0, sw, sh));
+        c.with_transform(1.0, 0.0, 0.0, sdx, sdy, |c| {
         if bar_style {
             // One bar along the edge, and its hairline.
             let b = mapr(0.0, 0.0, len, thick);
@@ -1143,19 +1162,40 @@ fn render_view(a: &mut App, vi: usize) {
                 c.rrect(sep_r.x, sep_r.y, sep_r.w, sep_r.h, 0.5, theme::text().alpha(0.18));
             }
             let dl_r = mapr(eu, outer + 6.0, tile_max, tile_max);
-            let tr_r = mapr(eu + tile_max + GAP, outer + 6.0, tile_max, tile_max);
+            let tr_r = mapr(eu + tile_max + EXTRAS_GAP, outer + 6.0, tile_max, tile_max);
+            let native = cfg.dock_extras_style != "minimal";
+            let (dl_pic, tr_empty_pic, tr_full_pic) = if native {
+                EXTRAS_ICONS.with(|e| e.borrow().clone())
+            } else {
+                (None, None, None)
+            };
+            let isz_nat = (tile_max * 0.80).round();
+            let isz_min = (tile_max * 0.66).round();
             let dl_hot = hover == Some(Hit::Downloads) || downloads_open;
             let dl_down = pressed == Some(Hit::Downloads);
-            c.with_transform(if dl_down { 0.94 } else if dl_hot { 1.07 } else { 1.0 }, dl_r.cx(), dl_r.cy(), up.0 * if dl_hot { 3.0 } else { 0.0 }, up.1 * if dl_hot { 3.0 } else { 0.0 }, |c| {
-                c.icon(icon::FOLDER, dl_r.cx(), dl_r.cy(), (tile_max * 0.56).round(), if dl_hot { theme::accent() } else { theme::text() }, 1.8);
+            c.with_transform(if dl_down { 0.94 } else if dl_hot { 1.08 } else { 1.0 }, dl_r.cx(), dl_r.cy(), up.0 * if dl_hot { 3.5 } else { 0.0 }, up.1 * if dl_hot { 3.5 } else { 0.0 }, |c| {
+                match dl_pic {
+                    Some(ref img) => {
+                        let ir = R::new(dl_r.cx() - isz_nat / 2.0, dl_r.cy() - isz_nat / 2.0, isz_nat, isz_nat);
+                        c.image(img, ir, if img.shaped() { 0.0 } else { ir.w * draw::LOGO_CORNER }, 1.0);
+                    }
+                    None => c.icon(icon::FOLDER, dl_r.cx(), dl_r.cy(), isz_min, if dl_hot { theme::accent() } else { theme::text() }, 1.85),
+                }
             });
             hits.push((dl_r, Hit::Downloads));
             let tr_count = TRASH_COUNT.load(std::sync::atomic::Ordering::Relaxed);
             let tr_hot = hover == Some(Hit::Trash) || lit == Some(Hit::Trash);
             let tr_down = pressed == Some(Hit::Trash);
-            c.with_transform(if tr_down { 0.94 } else if tr_hot { 1.07 } else { 1.0 }, tr_r.cx(), tr_r.cy(), up.0 * if tr_hot { 3.0 } else { 0.0 }, up.1 * if tr_hot { 3.0 } else { 0.0 }, |c| {
-                c.icon(icon::TRASH, tr_r.cx(), tr_r.cy(), (tile_max * 0.54).round(), if tr_hot { theme::text() } else { theme::text_2() }, 1.8);
-                if tr_count > 0 {
+            let tr_pic = if tr_count > 0 { tr_full_pic.or(tr_empty_pic) } else { tr_empty_pic.or(tr_full_pic) };
+            c.with_transform(if tr_down { 0.94 } else if tr_hot { 1.08 } else { 1.0 }, tr_r.cx(), tr_r.cy(), up.0 * if tr_hot { 3.5 } else { 0.0 }, up.1 * if tr_hot { 3.5 } else { 0.0 }, |c| {
+                match tr_pic {
+                    Some(ref img) => {
+                        let ir = R::new(tr_r.cx() - isz_nat / 2.0, tr_r.cy() - isz_nat / 2.0, isz_nat, isz_nat);
+                        c.image(img, ir, if img.shaped() { 0.0 } else { ir.w * draw::LOGO_CORNER }, 1.0);
+                    }
+                    None => c.icon(icon::TRASH, tr_r.cx(), tr_r.cy(), isz_min, if tr_hot { theme::text() } else { theme::text_2() }, 1.85),
+                }
+                if tr_count > 0 && !native {
                     let d = (tile_max * 0.095).clamp(3.2, 4.2);
                     let (bx, by) = (tr_r.cx() + tile_max * 0.24, tr_r.cy() - tile_max * 0.22);
                     c.circle(bx, by, d + 1.5, theme::solid());
@@ -1311,7 +1351,9 @@ fn render_view(a: &mut App, vi: usize) {
                 hits.push((r, hit));
             }
         }
-    });
+        });
+        c.pop_clip();
+    }));
     v.hits = hits;
     v.slots = item_slots;
     v.pill = pill;
@@ -1324,9 +1366,8 @@ fn render_view(a: &mut App, vi: usize) {
     };
     v.corner = (rest_px.left - grown.0, rest_px.top - grown.1);
     if !v.hidden_for_fullscreen {
-        let off = ((1.0 - reveal) * (thickness() + 4.0) * v.surf.scale) as i32;
-        let (x, y) = super::topbar::slid(rest_px, edge, off);
-        v.surf.present(x - grown.0, y - grown.1, 1.0);
+        let alpha = if hidden_now { 0.0 } else { 1.0 };
+        v.surf.present(rest_px.left - grown.0, rest_px.top - grown.1, alpha);
     }
     if moving {
         anim::frame(hwnd);
@@ -1579,7 +1620,7 @@ fn on_click(hwnd: HWND, x: i32, y: i32, right: bool) {
         }
         Hit::Search => {
             super::screens::point_at(hwnd);
-            super::launcher::toggle()
+            run_start_action();
         }
         Hit::Shelf => {
             if let Some(r) = tile_rect(hwnd, hit) {
@@ -2214,7 +2255,17 @@ fn tip(dock: HWND, hit: Hit) -> Option<super::tips::Tip> {
             super::commands::find(&format!("app-{}", n + 1)).map(|c| c.id)
         };
         Some(match hit {
-            Hit::Search => ("Rechercher".to_string(), "search"),
+            Hit::Search => {
+                let act = c.start_action.trim();
+                if act.is_empty() || act == "search" {
+                    ("Rechercher".to_string(), "search")
+                } else if let Some(id) = act.strip_prefix("cmd:") {
+                    let label = super::commands::find(id).map(|cm| cm.label.to_string()).unwrap_or_else(|| id.to_string());
+                    (label, "")
+                } else {
+                    (util::file_name(act).to_string(), "")
+                }
+            },
             Hit::Shelf => ("Étagère".to_string(), "shelf"),
             Hit::Downloads => ("Téléchargements (1 clic : aperçu, 2e clic : dossier)".to_string(), ""),
             Hit::Trash => {
@@ -2259,6 +2310,12 @@ unsafe extern "system" fn view_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam
                 let shell = with_app(|a| a.taskbar.shell).unwrap_or(false);
                 place(hwnd, shell, false);
             }
+            LRESULT(0)
+        }
+        WM_DPICHANGED => {
+            let shell = with_app(|a| a.taskbar.shell).unwrap_or(false);
+            place(hwnd, shell, false);
+            gdi::invalidate(hwnd);
             LRESULT(0)
         }
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
@@ -2470,11 +2527,67 @@ thread_local! {
 
 static TRASH_COUNT: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
 
+thread_local! {
+    /// Cached native Windows shell icons: (Downloads folder, empty Recycle Bin, full Recycle Bin).
+    static EXTRAS_ICONS: std::cell::RefCell<(Option<std::sync::Arc<sys::image::Image>>, Option<std::sync::Arc<sys::image::Image>>, Option<std::sync::Arc<sys::image::Image>>)> = const { std::cell::RefCell::new((None, None, None)) };
+}
+
+/// Runs the action assigned to left-clicking the dock Start/Search button.
+pub fn run_start_action() {
+    let act = super::config::get().start_action.trim().to_string();
+    if act.is_empty() || act == "search" {
+        super::launcher::toggle();
+    } else if let Some(id) = act.strip_prefix("cmd:") {
+        if !super::commands::run(id) {
+            super::launcher::toggle();
+        }
+    } else {
+        sys::files::open_path(&act);
+    }
+}
+
+/// Loads the user's native Downloads folder and Recycle Bin icons from Windows on a background thread.
+pub fn refresh_extras_icons() {
+    super::spawn("hull-extras-icons", || {
+        let dl = sys::files::downloads_dir()
+            .and_then(|p| sys::image::shell_item(&p.to_string_lossy(), 128))
+            .or_else(|| sys::image::shell_item("shell:Downloads", 128));
+        let count = sys::files::recycle_count();
+        let rb = sys::image::shell_item("shell:RecycleBinFolder", 128);
+        TRASH_COUNT.store(count, std::sync::atomic::Ordering::Relaxed);
+        super::ui_call(move || {
+            EXTRAS_ICONS.with(|e| {
+                let mut g = e.borrow_mut();
+                if dl.is_some() {
+                    g.0 = dl;
+                }
+                if let Some(img) = rb {
+                    if count > 0 {
+                        g.2 = Some(img);
+                    } else {
+                        g.1 = Some(img);
+                    }
+                }
+            });
+            with_app(|a| {
+                for v in &a.taskbar.views {
+                    gdi::invalidate(v.hwnd);
+                }
+            });
+        });
+    });
+}
+
 /// Refreshes the Recycle Bin item count on a background thread.
 pub fn refresh_trash() {
     super::spawn("hull-trash", || {
+        let prev = TRASH_COUNT.load(std::sync::atomic::Ordering::Relaxed);
         let n = sys::files::recycle_count();
         TRASH_COUNT.store(n, std::sync::atomic::Ordering::Relaxed);
+        if (prev > 0) != (n > 0) {
+            refresh_extras_icons();
+            return;
+        }
         super::ui_call(|| {
             with_app(|a| {
                 for v in &a.taskbar.views {
@@ -2504,6 +2617,7 @@ fn trash_menu(dock: HWND) {
                 let ok = sys::files::empty_recycle();
                 let left = sys::files::recycle_count();
                 TRASH_COUNT.store(left, std::sync::atomic::Ordering::Relaxed);
+                refresh_extras_icons();
                 super::ui_call(move || {
                     if ok {
                         super::island::hint(icon::TRASH, "Corbeille vidée");

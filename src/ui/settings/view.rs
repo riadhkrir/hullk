@@ -760,6 +760,8 @@ impl Page<'_> {
                 c.rrect(r.x + 8.0, cy - 9.0, 18.0, 18.0, 5.0, hex(model::colour_value(cfg, key), 1.0));
                 if key == "icon_color" && cfg.icon_color.is_none() {
                     c.text("Accent", r.x + 36.0, r.y, r.w - 60.0, r.h, &Text::new(12.5, theme::text()));
+                } else if model::is_opt_colour_none(cfg, key) {
+                    c.text("Global", r.x + 36.0, r.y, r.w - 60.0, r.h, &Text::new(12.5, theme::text()));
                 } else {
                     c.text(&model::field_value(cfg, key), r.x + 36.0, r.y, r.w - 60.0, r.h, &Text::new(12.5, theme::text()).mono());
                 }
@@ -882,13 +884,25 @@ impl Page<'_> {
             let mut py = y + 46.0;
             for (j, p) in super::presets(key).into_iter().enumerate() {
                 let ctl = Ctl::Preset(key, j);
-                let col = hex(p.unwrap_or(self.cfg.accent), 1.0);
-                let pw = if p.is_none() { draw::measure("Accent", &chip_text()) + 24.0 } else { 28.0 };
+                let none_label = if key == "icon_color" { "Accent" } else { "Global" };
+                let none_col = match key {
+                    "dock_bg" | "bar_bg" => self.cfg.background,
+                    "dock_fg" | "bar_fg" => self.cfg.foreground,
+                    _ => self.cfg.accent,
+                };
+                let col = hex(p.unwrap_or(none_col), 1.0);
+                let pw = if p.is_none() { draw::measure(none_label, &chip_text()) + 24.0 } else { 28.0 };
                 if px + pw > x + w && px > x {
                     (px, py) = (x, py + 34.0);
                 }
                 let r = R::new(px, py, pw, 28.0);
-                let on = if key == "icon_color" { self.cfg.icon_color == p } else { p == Some(model::colour_value(self.cfg, key)) };
+                let on = if key == "icon_color" {
+                    self.cfg.icon_color == p
+                } else if p.is_none() {
+                    model::is_opt_colour_none(self.cfg, key)
+                } else {
+                    !model::is_opt_colour_none(self.cfg, key) && p == Some(model::colour_value(self.cfg, key))
+                };
                 c.rrect(r.x, r.y, r.w, r.h, 8.0, col);
                 if on {
                     let o = r.inset(-2.0);
@@ -897,7 +911,8 @@ impl Page<'_> {
                     c.rrect(r.x, r.y, r.w, r.h, 8.0, theme::text().alpha(0.2));
                 }
                 if p.is_none() {
-                    c.text("Accent", r.x, r.y, r.w, r.h, &chip_text().center().color(theme::on_accent()));
+                    let tc = if 0.2126 * col.0 + 0.7152 * col.1 + 0.0722 * col.2 > 0.55 { hex(0x09090b, 1.0) } else { hex(0xffffff, 1.0) };
+                    c.text(none_label, r.x, r.y, r.w, r.h, &chip_text().center().color(tc));
                 }
                 self.add(r, ctl);
                 px += pw + 5.0;

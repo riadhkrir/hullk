@@ -89,10 +89,14 @@ thread_local! {
     static SLOW: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
     /// The screen a full-screen app covers: no strips there.
     static FULL: std::cell::Cell<Option<RECT>> = const { std::cell::Cell::new(None) };
-    /// Raw mouse edge push accumulators: (pressure, last_push, unlocked).
-    static DOCK_PUSH: std::cell::Cell<(i32, Option<Instant>, bool)> = const { std::cell::Cell::new((0, None, false)) };
-    static BAR_PUSH: std::cell::Cell<(i32, Option<Instant>, bool)> = const { std::cell::Cell::new((0, None, false)) };
+    /// Per-monitor raw mouse edge push accumulators: monitor key -> (pressure, last_push, unlocked).
+    static DOCK_PUSH: std::cell::RefCell<std::collections::HashMap<(i32, i32, i32, i32), (i32, Option<Instant>, bool)>> = std::cell::RefCell::new(std::collections::HashMap::new());
+    static BAR_PUSH: std::cell::RefCell<std::collections::HashMap<(i32, i32, i32, i32), (i32, Option<Instant>, bool)>> = std::cell::RefCell::new(std::collections::HashMap::new());
     static MOUSE_BUF: std::cell::RefCell<Vec<u64>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
+fn mon_key(r: &RECT) -> (i32, i32, i32, i32) {
+    (r.left, r.top, r.right, r.bottom)
 }
 
 /// Registers raw mouse input on the dock window so hidden bars can require a deliberate edge push.
@@ -116,17 +120,17 @@ fn push_delta(edge: Edge, dx: i32, dy: i32) -> i32 {
     }
 }
 
-fn accumulate_push(slot: &std::cell::Cell<(i32, Option<Instant>, bool)>, at_edge_now: bool, edge: Edge, dx: i32, dy: i32, threshold: u32) -> bool {
+fn accumulate_push(slot: &mut (i32, Option<Instant>, bool), at_edge_now: bool, edge: Edge, dx: i32, dy: i32, threshold: u32) -> bool {
     if threshold == 0 {
-        slot.set((0, None, true));
+        *slot = (0, None, true);
         return at_edge_now;
     }
     if !at_edge_now {
-        slot.set((0, None, false));
+        *slot = (0, None, false);
         return false;
     }
     let now = Instant::now();
-    let (mut p, last, mut open) = slot.get();
+    let (mut p, last, mut open) = *slot;
     if last.is_some_and(|t| now.duration_since(t) > Duration::from_millis(400)) {
         p = 0;
     }
@@ -136,7 +140,7 @@ fn accumulate_push(slot: &std::cell::Cell<(i32, Option<Instant>, bool)>, at_edge
         if p >= threshold as i32 {
             open = true;
         }
-        slot.set((p, Some(now), open));
+        *slot = (p, Some(now), open);
     }
     open
 }
@@ -145,7 +149,7 @@ fn accumulate_push(slot: &std::cell::Cell<(i32, Option<Instant>, bool)>, at_edge
 pub fn raw_mouse(lparam: LPARAM) {
     let cfg = super::config::get();
     let want_dock = (cfg.dock_auto_hide || cfg.dock_dodge) && cfg.dock_push > 0;
-    let want_bar = cfg.bar_auto_hide && cfg.bar_push > 0;
+    let want_bar = (cfg.bar_auto_hide || cfg.bar_dodge) && cfg.bar_push > 0;
     if !want_dock && !want_bar {
         return;
     }
@@ -188,13 +192,15 @@ pub fn raw_mouse(lparam: LPARAM) {
     let mut trigger = false;
     if want_dock {
         let on_edge = at_edge(&ds, cfg.dock_edge, &pt, 2);
-        if DOCK_PUSH.with(|s| accumulate_push(s, on_edge, cfg.dock_edge, dx, dy, cfg.dock_push)) {
+        let k = mon_key(&ds);
+        if DOCK_PUSH.with(|m| accumulate_push(m.borrow_mut().entry(k).or_insert((0, None, false)), on_edge, cfg.dock_edge, dx, dy, cfg.dock_push)) {
             trigger = true;
         }
     }
     if want_bar {
         let on_edge = at_edge(&bs, cfg.bar_edge, &pt, 2);
-        if BAR_PUSH.with(|s| accumulate_push(s, on_edge, cfg.bar_edge, dx, dy, cfg.bar_push)) {
+        let k = mon_key(&bs);
+        if BAR_PUSH.with(|m| accumulate_push(m.borrow_mut().entry(k).or_insert((0, None, false)), on_edge, cfg.bar_edge, dx, dy, cfg.bar_push)) {
             trigger = true;
         }
     }
@@ -234,7 +240,7 @@ pub fn dragged_to(x: i32, y: i32) {
     let c = super::config::get();
     let s = if c.dock_all_monitors { gdi::monitor_at(x, y) } else { gdi::screen() };
     let b = if c.bar_all_monitors { gdi::monitor_at(x, y) } else { gdi::screen() };
-    if (c.dock_auto_hide || c.dock_dodge) && at_edge(&s, c.dock_edge, &POINT { x, y }, 2) || c.bar_auto_hide && super::shelf::on_bar() && at_edge(&b, c.bar_edge, &POINT { x, y }, 2) {
+    if (c.dock_auto_hide || c.dock_dodge) && at_edge(&s, c.dock_edge, &POINT { x, y }, 2) || (c.bar_auto_hide || c.bar_dodge) && super::shelf::on_bar() && at_edge(&b, c.bar_edge, &POINT { x, y }, 2) {
         wake();
         poll();
     }
@@ -256,7 +262,7 @@ fn edge_window() -> HWND {
 fn place_edges() {
     let c = super::config::get();
     let (dock_empty, bar_empty) = super::config::empty();
-    let (dock, bar) = ((c.dock_auto_hide || c.dock_dodge) && !dock_empty, c.bar_auto_hide && !bar_empty);
+    let (dock, bar) = ((c.dock_auto_hide || c.dock_dodge) && !dock_empty, (c.bar_auto_hide || c.bar_dodge) && !bar_empty);
     let full = FULL.with(|f| f.get());
     let not_full = |m: &RECT| !full.is_some_and(|f| f.left == m.left && f.top == m.top && f.right == m.right && f.bottom == m.bottom);
     let mut want: Vec<RECT> = Vec::new();
@@ -334,8 +340,8 @@ fn sleep_(a: &App) {
 pub fn configure(a: &mut App) {
     let c = super::config::get();
     let (dock_empty, bar_empty) = super::config::empty();
-    let (dock, bar) = (c.dock_auto_hide || c.dock_dodge || dock_empty, c.bar_auto_hide || bar_empty);
-    for (r, on, hide_now) in [(&mut a.dock_reveal, dock, c.dock_auto_hide || dock_empty), (&mut a.bar_reveal, bar, true)] {
+    let (dock, bar) = (c.dock_auto_hide || c.dock_dodge || dock_empty, c.bar_auto_hide || c.bar_dodge || bar_empty);
+    let sync_reveal = |r: &mut Reveal, on: bool, hide_now: bool| {
         if r.enabled != on {
             r.enabled = on;
             r.out_since = None;
@@ -345,6 +351,12 @@ pub fn configure(a: &mut App) {
                 r.t.set(1.0);
             }
         }
+    };
+    sync_reveal(&mut a.dock_reveal, dock, c.dock_auto_hide || dock_empty);
+    let bar_hide_now = c.bar_auto_hide || bar_empty;
+    sync_reveal(&mut a.bar_reveal, bar, bar_hide_now);
+    for v in a.topbar.views.iter_mut().skip(1) {
+        sync_reveal(&mut v.reveal, bar, bar_hide_now);
     }
     place_edges();
     POLLING.with(|p| p.set(false));
@@ -373,16 +385,16 @@ fn same_rect(a: &RECT, b: &RECT) -> bool {
     a.left == b.left && a.top == b.top && a.right == b.right && a.bottom == b.bottom
 }
 
-/// Whether any visible, non-minimized window on `ds` is maximized or overlaps the dock strip.
-fn dock_blocked(a: &App, ds: &RECT, edge: Edge) -> bool {
-    let t = gdi::px(a.taskbar.hwnd, super::taskbar::thickness() as i32);
-    let strip = crate::sys::appbar::strip(*ds, edge, t);
+/// Whether any visible, non-minimized window on `scr` is maximized or overlaps the strip along `edge`.
+fn bar_blocked(a: &App, scr: &RECT, edge: Edge, hwnd: HWND, thick_dip: i32) -> bool {
+    let t = gdi::px(hwnd, thick_dip);
+    let strip = crate::sys::appbar::strip(*scr, edge, t);
     a.taskbar.tasks.iter().any(|task| {
         let h = task.hwnd;
         if task.minimized || !unsafe { IsWindowVisible(h).as_bool() && !IsIconic(h).as_bool() } {
             return false;
         }
-        if !same_rect(&gdi::monitor_of(h), ds) {
+        if !same_rect(&gdi::monitor_of(h), scr) {
             return false;
         }
         if unsafe { IsZoomed(h).as_bool() } {
@@ -420,8 +432,9 @@ pub fn poll() {
     // The screen the pointer is on, when it has a dock or bar of its own; else the main screen.
     let here = gdi::monitor_at(pt.x, pt.y);
     let ds = if cfg.dock_all_monitors { here } else { gdi::screen() };
-    let bs = if cfg.bar_all_monitors { here } else { gdi::screen() };
     let menu = super::trayhold::showing() || foreign_menu();
+    let bar_thick_dip = super::topbar::thickness() as i32;
+    let dock_thick_dip = super::taskbar::thickness() as i32;
     with_app(|a| {
         let dragging = dragging || a.topbar.dragging();
         // The bar an open panel belongs to stays as long as the panel.
@@ -429,43 +442,69 @@ pub fn poll() {
         let host = super::screens::host().filter(|_| panel);
         let mut held = false;
         if a.dock_reveal.enabled {
-            let t = gdi::px(a.taskbar.hwnd, super::taskbar::thickness() as i32);
+            let dh = a.taskbar.views.iter().find(|v| same_rect(&v.monitor, &ds)).map_or(a.taskbar.hwnd, |v| v.hwnd);
+            let t = gdi::px(dh, dock_thick_dip);
             let shown = a.dock_reveal.t.target() > 0.5;
             let on_edge = at_edge(&ds, cfg.dock_edge, &pt, 2);
+            let dk = mon_key(&ds);
             if !on_edge && !shown {
-                DOCK_PUSH.with(|s| s.set((0, None, false)));
+                DOCK_PUSH.with(|m| { m.borrow_mut().remove(&dk); });
             }
-            let pushed = cfg.dock_push == 0 || DOCK_PUSH.with(|s| s.get().2);
+            let pushed = cfg.dock_push == 0 || DOCK_PUSH.with(|m| m.borrow().get(&dk).is_some_and(|s| s.2));
             let over = (on_edge && (shown || pushed)) || (shown && at_edge(&ds, cfg.dock_edge, &pt, t));
             let keep = a.launcher.open || a.peek.showing() || host == Some(Host::Dock) || (shown && menu);
             let dodging = cfg.dock_dodge && !cfg.dock_auto_hide;
-            let clear = dodging && !dock_blocked(a, &ds, cfg.dock_edge);
+            let clear = dodging && !bar_blocked(a, &ds, cfg.dock_edge, dh, dock_thick_dip);
             held |= dragging || (!dock_empty && (keep || clear));
             let show = dragging || (!dock_empty && (over || keep || clear));
             if a.dock_reveal.want(show, cfg.dock_hide_delay, cfg.dock_instant) {
-                gdi::invalidate(a.taskbar.hwnd);
+                for v in &a.taskbar.views {
+                    gdi::invalidate(v.hwnd);
+                }
             }
         }
-        if a.bar_reveal.enabled {
-            let t = gdi::px(a.topbar.hwnd, super::topbar::thickness() as i32);
-            let shown = a.bar_reveal.t.target() > 0.5;
-            let on_edge = at_edge(&bs, cfg.bar_edge, &pt, 2);
-            if !on_edge && !shown {
-                BAR_PUSH.with(|s| s.set((0, None, false)));
-            }
-            let pushed = cfg.bar_push == 0 || BAR_PUSH.with(|s| s.get().2);
-            let over = (on_edge && (shown || pushed)) || (shown && at_edge(&bs, cfg.bar_edge, &pt, t));
-            let keep = host == Some(Host::Bar) || (shown && menu);
-            held |= dragging || (!bar_empty && keep);
-            if a.bar_reveal.want(dragging || (!bar_empty && (over || keep)), cfg.bar_hide_delay, cfg.bar_instant) {
-                gdi::invalidate(a.topbar.hwnd);
-                gdi::invalidate(a.island.hwnd);
+        let bar_dodge_on = cfg.bar_dodge && !cfg.bar_auto_hide;
+        let bar_enabled = cfg.bar_auto_hide || cfg.bar_dodge || bar_empty;
+        if bar_enabled {
+            let nviews = a.topbar.views.len();
+            for vi in 0..nviews {
+                let bmon = a.topbar.views[vi].monitor;
+                let bhwnd = a.topbar.views[vi].hwnd;
+                let t = gdi::px(bhwnd, bar_thick_dip);
+                let shown = if vi == 0 { a.bar_reveal.t.target() > 0.5 } else { a.topbar.views[vi].reveal.t.target() > 0.5 };
+                let on_edge = at_edge(&bmon, cfg.bar_edge, &pt, 2);
+                let bk = mon_key(&bmon);
+                if !on_edge && !shown {
+                    BAR_PUSH.with(|m| { m.borrow_mut().remove(&bk); });
+                }
+                let pushed = cfg.bar_push == 0 || BAR_PUSH.with(|m| m.borrow().get(&bk).is_some_and(|s| s.2));
+                let over = (on_edge && (shown || pushed)) || (shown && at_edge(&bmon, cfg.bar_edge, &pt, t));
+                let keep = (host == Some(Host::Bar) && same_rect(&bmon, &here)) || (shown && menu);
+                let clear = bar_dodge_on && !bar_blocked(a, &bmon, cfg.bar_edge, bhwnd, bar_thick_dip);
+                held |= dragging || (!bar_empty && (keep || clear));
+                let show = dragging || (!bar_empty && (over || keep || clear));
+                let changed = if vi == 0 {
+                    a.bar_reveal.enabled = true;
+                    a.bar_reveal.want(show, cfg.bar_hide_delay, cfg.bar_instant)
+                } else {
+                    let r = &mut a.topbar.views[vi].reveal;
+                    r.enabled = true;
+                    r.want(show, cfg.bar_hide_delay, cfg.bar_instant)
+                };
+                if changed {
+                    gdi::invalidate(bhwnd);
+                    if vi == 0 {
+                        gdi::invalidate(a.island.hwnd);
+                    }
+                }
             }
         }
         // Both hidden and still, the pointer away and nothing open that needs them: sleep until an edge is touched.
-        // When dock dodge is active, keep a light poll running so unmaximizing or moving windows away brings the dock back.
+        // When smart dodge is active, keep a light poll running so unmaximizing or moving windows away brings bars back.
         let still = |r: &Reveal| !r.enabled || (r.t.target() < 0.5 && r.t.done());
-        if !cfg.dock_dodge && still(&a.dock_reveal) && still(&a.bar_reveal) && !held {
+        let dodge_any = cfg.dock_dodge || cfg.bar_dodge;
+        let all_bar_still = still(&a.bar_reveal) && a.topbar.views.iter().skip(1).all(|v| still(&v.reveal));
+        if !dodge_any && still(&a.dock_reveal) && all_bar_still && !held {
             sleep_(a);
             return;
         }
@@ -477,8 +516,9 @@ pub fn poll() {
             s.set(((pt.x, pt.y), n));
             n >= RESTS
         });
-        let slow = rests && settled(&a.dock_reveal) && settled(&a.bar_reveal);
-        let slow_ms = if cfg.dock_dodge { 180 } else { SLOWLY };
+        let all_bar_settled = settled(&a.bar_reveal) && a.topbar.views.iter().skip(1).all(|v| settled(&v.reveal));
+        let slow = rests && settled(&a.dock_reveal) && all_bar_settled;
+        let slow_ms = if dodge_any { 180 } else { SLOWLY };
         if SLOW.with(|s| s.replace(slow)) != slow {
             unsafe {
                 let _ = SetTimer(Some(a.taskbar.hwnd), TIMER_AUTOHIDE, if slow { slow_ms } else { pace() }, None);

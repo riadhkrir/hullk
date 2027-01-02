@@ -92,8 +92,16 @@ pub struct Config {
     pub dock_hide_delay: u32,
     /// Raw mouse push distance at the edge required to reveal a hidden dock (0 = instant on touch).
     pub dock_push: u32,
-    /// Anchored Trash and Downloads stack island at the far right of the dock.
+    /// Anchored Trash and Downloads section at the far right of the dock.
     pub dock_extras: bool,
+    /// Icon style for Downloads and Trash in the dock: "native" (Windows shell icons) or "minimal".
+    pub dock_extras_style: String,
+    /// Optional independent appearance overrides for the dock (None = inherit global look).
+    pub dock_bg: Option<u32>,
+    pub dock_fg: Option<u32>,
+    pub dock_accent: Option<u32>,
+    pub dock_glass: Option<u32>,
+    pub dock_corners: Option<String>,
     /// Auto-hidden, the dock comes and goes at once: no slide, and no wait once the pointer has left it.
     pub dock_instant: bool,
     /// "small", "medium" or "large".
@@ -101,11 +109,21 @@ pub struct Config {
     /// "windows", "search" or "image".
     pub start_button: String,
     pub start_image: String,
+    /// Custom action for left-clicking the Start/Search button: ""/"search", "cmd:<id>", or app/file/URI path.
+    pub start_action: String,
     // [topbar]
     pub bar_auto_hide: bool,
+    /// Show the top bar by default, hiding only when a window is maximized or touches its strip.
+    pub bar_dodge: bool,
     pub bar_hide_delay: u32,
     /// Raw mouse push distance at the edge required to reveal a hidden top bar (0 = instant on touch).
     pub bar_push: u32,
+    /// Optional independent appearance overrides for the top bar (None = inherit global look).
+    pub bar_bg: Option<u32>,
+    pub bar_fg: Option<u32>,
+    pub bar_accent: Option<u32>,
+    pub bar_glass: Option<u32>,
+    pub bar_corners: Option<String>,
     pub bar_instant: bool,
     /// Shown always, the top bar takes its strip of the screen; false: it floats over windows.
     pub bar_reserve: bool,
@@ -581,13 +599,26 @@ impl Default for Config {
             dock_hide_delay: 500,
             dock_push: 120,
             dock_extras: true,
+            dock_extras_style: "native".into(),
+            dock_bg: None,
+            dock_fg: None,
+            dock_accent: None,
+            dock_glass: None,
+            dock_corners: None,
             dock_instant: false,
             dock_size: "medium".into(),
             start_button: "windows".into(),
             start_image: String::new(),
+            start_action: String::new(),
             bar_auto_hide: false,
+            bar_dodge: false,
             bar_hide_delay: 500,
             bar_push: 120,
+            bar_bg: None,
+            bar_fg: None,
+            bar_accent: None,
+            bar_glass: None,
+            bar_corners: None,
             bar_instant: false,
             bar_reserve: true,
             bar_style: "islands".into(),
@@ -667,6 +698,12 @@ pub fn reset_page(c: &mut Config, page: &str) -> bool {
             c.dock_hide_delay = d.dock_hide_delay;
             c.dock_push = d.dock_push;
             c.dock_extras = d.dock_extras;
+            c.dock_extras_style = d.dock_extras_style;
+            c.dock_bg = d.dock_bg;
+            c.dock_fg = d.dock_fg;
+            c.dock_accent = d.dock_accent;
+            c.dock_glass = d.dock_glass;
+            c.dock_corners = d.dock_corners;
             c.dock_instant = d.dock_instant;
             c.dock_reserve = d.dock_reserve;
             c.dock_size = d.dock_size;
@@ -675,6 +712,7 @@ pub fn reset_page(c: &mut Config, page: &str) -> bool {
             c.dock_preview_minimized = d.dock_preview_minimized;
             c.start_button = d.start_button;
             c.start_image = d.start_image;
+            c.start_action = d.start_action;
             c.dock_all_monitors = d.dock_all_monitors;
             c.dock_windows = d.dock_windows;
             c.dock_hide_minimized = d.dock_hide_minimized;
@@ -688,8 +726,14 @@ pub fn reset_page(c: &mut Config, page: &str) -> bool {
         }
         "topbar" => {
             c.bar_auto_hide = d.bar_auto_hide;
+            c.bar_dodge = d.bar_dodge;
             c.bar_hide_delay = d.bar_hide_delay;
             c.bar_push = d.bar_push;
+            c.bar_bg = d.bar_bg;
+            c.bar_fg = d.bar_fg;
+            c.bar_accent = d.bar_accent;
+            c.bar_glass = d.bar_glass;
+            c.bar_corners = d.bar_corners;
             c.bar_instant = d.bar_instant;
             c.bar_reserve = d.bar_reserve;
             c.bar_style = d.bar_style;
@@ -859,7 +903,29 @@ impl Config {
 
     /// Whether the top bar keeps windows out of its strip now.
     pub fn bar_reserves(&self) -> bool {
-        self.bar_reserve && !self.bar_auto_hide && !empty().1
+        self.bar_reserve && !self.bar_auto_hide && !self.bar_dodge && !empty().1
+    }
+
+    /// Independent appearance override for the dock.
+    pub fn dock_bar_look(&self) -> crate::ui::draw::BarLook {
+        crate::ui::draw::BarLook {
+            bg: self.dock_bg,
+            fg: self.dock_fg,
+            accent: self.dock_accent,
+            glass: self.dock_glass,
+            corners: self.dock_corners.as_deref().map(crate::ui::draw::Shape::of),
+        }
+    }
+
+    /// Independent appearance override for the top bar.
+    pub fn bar_bar_look(&self) -> crate::ui::draw::BarLook {
+        crate::ui::draw::BarLook {
+            bg: self.bar_bg,
+            fg: self.bar_fg,
+            accent: self.bar_accent,
+            glass: self.bar_glass,
+            corners: self.bar_corners.as_deref().map(crate::ui::draw::Shape::of),
+        }
     }
 
     pub fn bar_form(&self) -> BarForm {
@@ -910,7 +976,11 @@ impl Config {
         o += "\n[limits]\n";
         o += &format!("emails = {}   # true: whole addresses, not only how they begin\nfolders = {}   # more accounts: other folders of Codex or Claude Code\noff = {}   # accounts taken away\n", b(self.limit_emails), l(&self.limit_folders), l(&self.limits_off));
         o += "\n[dock]\n";
-        o += &format!("auto_hide = {}\ndodge_windows = {}   # true: masque le dock si une fenêtre est agrandie ou le touche\nhide_delay = {}   # ms avant de masquer le dock\npush_pressure = {}   # pression souris au bord pour réafficher (0 = immédiat)\nextras = {}   # Corbeille + Téléchargements ancrés à droite du dock\ninstant = {}   # true: sans animation ni délai\n", b(self.dock_auto_hide), b(self.dock_dodge), self.dock_hide_delay, self.dock_push, b(self.dock_extras), b(self.dock_instant));
+        let opt_hex = |c: Option<u32>| q(&c.map(|v| format!("#{v:06x}")).unwrap_or_default());
+        let opt_u32 = |v: Option<u32>| v.map(|n| n.to_string()).unwrap_or_else(|| q(""));
+        let opt_str = |s: &Option<String>| q(s.as_deref().unwrap_or(""));
+        o += &format!("auto_hide = {}\ndodge_windows = {}   # true: masque le dock si une fenêtre est agrandie ou le touche\nhide_delay = {}   # ms avant de masquer le dock\npush_pressure = {}   # pression souris au bord pour réafficher (0 = immédiat)\nextras = {}   # Corbeille + Téléchargements ancrés à droite du dock\nextras_style = {}   # native (icônes Windows), minimal\ninstant = {}   # true: sans animation ni délai\n", b(self.dock_auto_hide), b(self.dock_dodge), self.dock_hide_delay, self.dock_push, b(self.dock_extras), q(&self.dock_extras_style), b(self.dock_instant));
+        o += &format!("bg = {}   # "" = couleur globale\nfg = {}\naccent = {}\nglass = {}   # "" = global, ou 0..100\ncorners = {}   # "" = global, sharp, soft, round\n", opt_hex(self.dock_bg), opt_hex(self.dock_fg), opt_hex(self.dock_accent), opt_u32(self.dock_glass), opt_str(&self.dock_corners));
         o += &format!("reserve = {}   # true: windows stop above the dock; false: it floats over them\n", b(self.dock_reserve));
         o += &format!("previews = {}   # a window's live picture above its tile, on hover\n", b(self.dock_previews));
         o += &format!("preview_minimized = {}   # true: minimized windows show their last picture too, here and in Alt+Tab\n", b(self.dock_preview_minimized));
@@ -920,7 +990,7 @@ impl Config {
         o += &format!("hide_minimized = {}   # true: minimized windows are not on the dock\n", b(self.dock_hide_minimized));
         o += &format!("shelf = {}   # where dragged files wait: auto (there when needed), always, off\nshelf_keep = {}   # true: what is dragged out of it stays on it too\n", q(&self.dock_shelf), b(self.dock_shelf_keep));
         o += &format!("attention = {}   # a window that wants you lights its tile up\n", b(self.dock_attention));
-        o += &format!("size = {}   # small, medium, large\nstart_button = {}   # windows, search, hull, image, none\nstart_image = {}\n", q(&self.dock_size), q(&self.start_button), q(&self.start_image));
+        o += &format!("size = {}   # small, medium, large\nstart_button = {}   # windows, search, hull, image, none\nstart_image = {}\nstart_action = {}   # "" = recherche, "cmd:<id>", ou chemin d'appli/URI\n", q(&self.dock_size), q(&self.start_button), q(&self.start_image), q(&self.start_action));
         o += &format!("pinned = {}   # programs' paths, or Store apps' IDs\n", l(&self.dock_pinned));
         o += &format!("apps = {}   # pinned apps and open windows\nedge = {}   # bottom, top, left, right\n", b(self.dock_apps), q(self.dock_edge.name()));
         o += &format!("style = {}   # islands (its parts float), bar (one bar along the edge)\nalign = {}   # where the apps sit: start, center, end\n", q(&self.dock_style), q(&self.dock_align));
@@ -928,7 +998,8 @@ impl Config {
         o += &format!("left = {}   # the top bar's items, beside the dock's apps\nright = {}\n", z(&self.dock_left), z(&self.dock_right));
         o += &format!("far_left = {}   # and at the far ends of its edge\nfar_right = {}\n", z(&self.dock_far_left), z(&self.dock_far_right));
         o += "\n[topbar]\n";
-        o += &format!("auto_hide = {}\nhide_delay = {}\npush_pressure = {}   # pression souris au bord pour réafficher (0 = immédiat)\ninstant = {}   # true: sans animation ni délai\n", b(self.bar_auto_hide), self.bar_hide_delay, self.bar_push, b(self.bar_instant));
+        o += &format!("auto_hide = {}\ndodge_windows = {}   # true: masque la barre si une fenêtre est agrandie ou la touche\nhide_delay = {}\npush_pressure = {}   # pression souris au bord pour réafficher (0 = immédiat)\ninstant = {}   # true: sans animation ni délai\n", b(self.bar_auto_hide), b(self.bar_dodge), self.bar_hide_delay, self.bar_push, b(self.bar_instant));
+        o += &format!("bg = {}   # "" = couleur globale\nfg = {}\naccent = {}\nglass = {}   # "" = global, ou 0..100\ncorners = {}   # "" = global, sharp, soft, round\n", opt_hex(self.bar_bg), opt_hex(self.bar_fg), opt_hex(self.bar_accent), opt_u32(self.bar_glass), opt_str(&self.bar_corners));
         o += &format!("reserve = {}   # true: windows stop below the bar; false: it floats over them\n", b(self.bar_reserve));
         o += &format!("style = {}   # islands (each part floats), floating (one bar, clear of the edge), hanging (parts from the edge), bar (edge to edge), clear (no background)\nsize = {}   # small, medium, large\n", q(&self.bar_style), q(&self.bar_size));
         o += &format!("all_monitors = {}   # a top bar on every screen\nedge = {}   # top, bottom, left, right\n", b(self.bar_all_monitors), q(self.bar_edge.name()));
@@ -1129,14 +1200,27 @@ impl Config {
                 ("dock", "hide_delay") => c.dock_hide_delay = ms(500),
                 ("dock", "push_pressure") => c.dock_push = v.parse::<u32>().unwrap_or(120).min(2000),
                 ("dock", "extras") => c.dock_extras = flag(),
+                ("dock", "extras_style") if s == "native" || s == "minimal" => c.dock_extras_style = s,
+                ("dock", "bg") => c.dock_bg = hexv(&s),
+                ("dock", "fg") => c.dock_fg = hexv(&s),
+                ("dock", "accent") => c.dock_accent = hexv(&s),
+                ("dock", "glass") => c.dock_glass = s.parse::<u32>().ok().map(|n| n.min(100)),
+                ("dock", "corners") => c.dock_corners = ["sharp", "soft", "round"].contains(&s.as_str()).then_some(s),
                 ("dock", "instant") => c.dock_instant = flag(),
                 ("topbar", "instant") => c.bar_instant = flag(),
                 ("dock", "size") => c.dock_size = s,
                 ("dock", "start_button") => c.start_button = s,
                 ("dock", "start_image") => c.start_image = s,
+                ("dock", "start_action") => c.start_action = s,
                 ("topbar", "auto_hide") => c.bar_auto_hide = flag(),
+                ("topbar", "dodge_windows") => c.bar_dodge = flag(),
                 ("topbar", "hide_delay") => c.bar_hide_delay = ms(500),
                 ("topbar", "push_pressure") => c.bar_push = v.parse::<u32>().unwrap_or(120).min(2000),
+                ("topbar", "bg") => c.bar_bg = hexv(&s),
+                ("topbar", "fg") => c.bar_fg = hexv(&s),
+                ("topbar", "accent") => c.bar_accent = hexv(&s),
+                ("topbar", "glass") => c.bar_glass = s.parse::<u32>().ok().map(|n| n.min(100)),
+                ("topbar", "corners") => c.bar_corners = ["sharp", "soft", "round"].contains(&s.as_str()).then_some(s),
                 ("topbar", "left") => c.left = zone(arr()),
                 ("topbar", "center") => c.center = zone(arr()),
                 ("topbar", "right") => c.right = zone(arr()),
@@ -1502,6 +1586,19 @@ mod tests {
         (c.weather_place, c.weather_at, c.fahrenheit) = ("São Paulo".into(), "-23.5500,-46.6300".into(), true);
         (c.calendars, c.remind) = (vec!["https://a.example/b.ics".into(), r"C:\x\y.ics".into()], 0);
         (c.limit_emails, c.limit_folders, c.limits_off) = (true, vec![r"C:\x\.codex-work".into()], vec!["codex".into()]);
+        c.dock_extras_style = "minimal".into();
+        c.dock_bg = Some(0x112233);
+        c.dock_fg = Some(0xeeddcc);
+        c.dock_accent = Some(0x44aa88);
+        c.dock_glass = Some(35);
+        c.dock_corners = Some("round".into());
+        c.start_action = "cmd:overview".into();
+        c.bar_dodge = true;
+        c.bar_bg = Some(0x222030);
+        c.bar_fg = Some(0xf8f8f2);
+        c.bar_accent = Some(0xff79c6);
+        c.bar_glass = Some(0);
+        c.bar_corners = Some("sharp".into());
         assert_eq!(Config::parse(&c.to_toml()), c);
     }
 
