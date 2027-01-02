@@ -648,8 +648,10 @@ unsafe extern "system" fn proc_(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LP
                             if let Some((win, cur)) = info {
                                 if to != cur {
                                     close();
+                                    let raw = win.0 as isize;
                                     super::spawn("hull-carry-desktop", move || {
-                                        if let Err(e) = crate::sys::desktops::carry(win, to) {
+                                        let h = HWND(raw as *mut _);
+                                        if let Err(e) = crate::sys::desktops::carry(h, to) {
                                             super::ui_call(move || super::island::hint(icon::WARN, e));
                                         }
                                     });

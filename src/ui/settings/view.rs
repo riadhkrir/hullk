@@ -11,7 +11,7 @@ use super::picture::{self, Part, Picture, Strip};
 use super::{Ctl, HEAD, M, PAGES, SIDE, Settings, State, colour, what_of};
 use crate::ui::anim::{self, Curve, Tween};
 use crate::ui::commands::{self, COMMANDS};
-use crate::ui::config::{self, BAR_ITEMS, BarForm, CONTROLS, Config, Edge, GESTURES};
+use crate::ui::config::{self, BAR_ITEMS, BarForm, CONTROLS, Config, Edge};
 use crate::ui::draw::{self, Canvas, Color, R, Text, hex, icon, round, theme};
 use crate::ui::looks::{self, BACKDROPS, LOOKS};
 use crate::ui::quick::{self, Act};
@@ -785,7 +785,7 @@ impl Page<'_> {
                 let label = if self.s.recording_gesture == Some(key) {
                     "Appuyez…".to_string()
                 } else {
-                    model::gesture_label(id)
+                    model::gesture_label(&id)
                 };
                 c.text(&label, r.x + 14.0, r.y, r.w - 40.0, r.h, &chip_text());
                 self.chevron(c, r, false);

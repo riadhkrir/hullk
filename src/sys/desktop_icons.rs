@@ -119,7 +119,7 @@ pub fn apply(areas: &[RECT]) {
 
 /// Restores Windows' default desktop icon work area.
 pub fn restore() {
-    if let Ok(mut last) = LAST.lock() {
+    if let Ok(last) = LAST.lock() {
         if last.is_none() || last.as_ref().is_some_and(|v| v.is_empty()) {
             return;
         }
