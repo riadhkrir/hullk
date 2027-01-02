@@ -508,7 +508,8 @@ mod tests {
         for s in flat(&c.to_toml()) {
             assert_eq!(change(&c, &s.key, &plain(&s.value)).unwrap_or_else(|e| panic!("{}: {e}", s.key)), c, "{}", s.key);
         }
-        assert!(full_key("corners").is_ok_and(|k| k == "look.corners"));
+        assert!(full_key("font").is_ok_and(|k| k == "look.font"));
+        assert!(full_key("corners").is_err(), "look, dock and topbar have that name");
         assert!(full_key("edge").is_err(), "two have that name");
     }
 
